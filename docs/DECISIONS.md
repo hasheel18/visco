@@ -6,11 +6,22 @@
 - Cinematic hybrid homepage, grid/list catalogue, product-focused details, SaaS admin, balanced animations, light/dark, mobile-first.
 - Session auth, mandatory TOTP, hybrid recovery, advanced hybrid backups, production-grade security.
 - Vertical slices, hybrid scheduling, phased releases.
-- Supervised OpenCode, free primary model plus fallbacks, hybrid structured context.
+- Human-supervised OpenCode, free-only models — primary Hy4 flash Free (Default), secondary DeepSeek V4.1 Flash Free — hybrid structured context. Free-only AI model usage is the approved policy; paid model usage requires a formal revision or superseding ADR approved by the developer; see [ADR-0001](adr/0001-free-only-ai-models.md).
 - Comprehensive hybrid testing, hybrid CI/CD, comprehensive lightweight monitoring.
+- Gitleaks v8.30.1 (installed via WinGet) is a local development security tool for secret scanning, **not** an application dependency; dedicated local Git history and working directory scans reported no leaks found. Automated secret scanning in CI is deferred to Step 11; see [SECURITY.md](SECURITY.md).
+- Developer is the business owner; public GitHub visibility is owner-authorized. Visco content is Proprietary — All Rights Reserved with copyright holder Dhanusha Hasheel; the approved license text is in the root [LICENSE](../LICENSE) file. Licensing is subject to applicable legal rights, GitHub's terms and existing third-party licenses; public visibility grants no unrestricted commercial reuse or redistribution rights. See [SECURITY.md](SECURITY.md) and [ADR-0002](adr/0002-public-github-repository.md).
 
 ## Pending validation / decisions
-Hosting/domain/budget; actual AI model and provider privacy; exact dependencies and Docker; SSR/Express integration and cookie topology; physical schema and API contracts; SMTP; private receipts/scanner; offsite backup provider; retention and financial edge cases; official logo, contacts, location, actual equipment and verified business content; GitHub plan controls; operational targets and weekly availability.
+Hosting/domain/budget; provider privacy and long-term free usage reliability (unverified); exact dependencies and Docker; SSR/Express integration and cookie topology; physical schema and API contracts (OpenAPI is the proposed contract standard; exact version, tooling and dependencies pending evaluation and approval during API setup); SMTP; private receipts/scanner; offsite backup provider; retention and financial edge cases; official logo, contacts, location, actual equipment and verified business content; final branch-protection configuration and enforcement verification before the first pull request; a final Gitleaks scan of the staged snapshot before committing and integration of automated secret scanning into CI (dedicated local Gitleaks v8.30.1 scans already completed — see SECURITY.md); mandatory automated CI status checks, CodeQL and Dependabot version updates (Step 11); operational targets and weekly availability. Do not treat pending items as verified.
+
+## Recorded architecture decisions
+
+- [ADR-0001: Free-only AI models with human supervision](adr/0001-free-only-ai-models.md) — approved 2026-11-30.
+- [ADR-0002: Public GitHub repository](adr/0002-public-github-repository.md) — approved 2026-11-30.
+
+## Recorded license decision
+
+- Proprietary — All Rights Reserved; approved copyright holder: **Dhanusha Hasheel**. The approved license text is in the root [LICENSE](../LICENSE) file, created 2026-11-30. Public visibility grants no unrestricted reuse or redistribution rights; third-party licenses remain separate.
 
 ## Decision entry template
 ID/date; status (proposed/approved/superseded); context; options; decision; rationale; consequences; approver.
