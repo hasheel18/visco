@@ -8,7 +8,7 @@
 | Node.js + Express | Familiar modular REST backend |
 | MySQL + mysql2 | Relational integrity, parameterized SQL and transactions without ORM |
 | Cloudinary | Public equipment media transformations and delivery |
-| Git + GitHub | Version control and review; public visibility authorized by the business owner, Proprietary — All Rights Reserved licensing; branch-protection ruleset creation confirmed, final verification before first PR merge ([SECURITY.md](SECURITY.md), [ADR-0002](adr/0002-public-github-repository.md)) |
+| Git + GitHub | Version control and review; public visibility authorized by the business owner, Proprietary — All Rights Reserved licensing; branch-protection ruleset creation confirmed, configuration reviewed and normal pull request workflow verified through PR #1 (individual restrictions not independently enforcement-tested); mandatory automated CI status checks deferred to Step 11 ([SECURITY.md](SECURITY.md), [ADR-0002](adr/0002-public-github-repository.md)) |
 | GitHub Actions | Automated verification and controlled releases; mandatory quality gates and status checks deferred to Step 11 |
 | OpenCode | Supervised AI development assistant; free-only models — primary Hy4 flash Free (Default), secondary DeepSeek V4.1 Flash Free. Free-only usage is the approved policy; paid use requires a formal revision or superseding ADR approved by the developer ([ADR-0001](adr/0001-free-only-ai-models.md)) |
 | Motion, Lucide React, Recharts | Proposed animations, icons and charts |
