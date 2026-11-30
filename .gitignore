@@ -1,0 +1,56 @@
+# Node.js dependencies
+node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Build outputs
+dist/
+build/
+.react-router/
+.vite/
+.cache/
+
+# Testing outputs
+coverage/
+playwright-report/
+test-results/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Database backups and local data
+backups/
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+
+# Local uploads and private attachments
+uploads/
+private-uploads/
+receipts/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Local AI configuration and credentials
+.opencode/
