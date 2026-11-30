@@ -3,7 +3,7 @@ Hybrid scheduling; estimates assume 15–20 hours/week, 300–400 hours total. Q
 
 | Milestone | Weeks | Deliverable / acceptance gate |
 |---|---|---|
-| 01 Foundation | 1 | Repo, tools, SSR proof, API, MySQL migrations, lint/test setup |
+| 01 Foundation | 1 | Repo, tools, SSR proof, API, MySQL migrations, test setup; the dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01 (Step 11) |
 | 02 Authentication | 2–3 | Secure sessions, TOTP, recovery, admin management, audit foundation |
 | 03 Equipment | 4–5 | Categories, listings, media, pricing, specifications, featured management |
 | 04 Inventory | 6–7 | Individual/bulk tracking, derived availability, atomic adjustments |
@@ -16,6 +16,8 @@ Hybrid scheduling; estimates assume 15–20 hours/week, 300–400 hours total. Q
 | 11 Hardening | 18–19 | Security, restore tests, E2E, business acceptance |
 | 12 Deployment | 20 | Hosting, domain, HTTPS, monitoring, production verification |
 
+The dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01 (Step 11 in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)). Installation remains deferred until Step 11 and requires developer approval.
+
 Release checkpoints: core (1–6), business management (7–9), UX (10), full production (11–12). Earlier commercial release requires applicable security, backup, hosting, monitoring and acceptance gates first.
 
-Definition of done: approved scope, migrations verified, API/UI integrated, validation/security, edge cases, responsive checks, actual test results, human review, documentation updated and approved Git commit.
+Definition of ready and definition of done: authoritative checklists in [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md#12-definition-of-ready-and-definition-of-done). Foundation/tooling verification status is recorded in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).

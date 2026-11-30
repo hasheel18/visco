@@ -10,3 +10,39 @@ Public equipment images: proposed JPEG/PNG/WebP, 10 MB maximum, content validati
 Redact credentials, tokens, financial details and sensitive data from logs and external monitoring. Separate environment secrets. Audit append-only through application. Review OWASP Top 10/ASVS, npm audit, Dependabot and authorized ZAP scans. No unresolved critical vulnerabilities at release.
 
 Backups: daily database, weekly media/private attachments and before major changes; proposed retention daily 7 days, weekly 4 weeks, monthly 6 months. Encrypt and store independently offsite. Alert on failure; test restores monthly. Proposed RPO 24h for DB and RTO 4h; media recovery point differs with weekly schedule. No backups in GitHub.
+
+## Repository security and governance
+
+The developer is the business owner and has authorized public GitHub repository visibility. Public visibility does not grant unrestricted commercial reuse or redistribution rights. Visco's own content is **Proprietary — All Rights Reserved**, subject to applicable legal rights and GitHub's terms; existing third-party licenses remain in force for their respective components. The approved copyright holder is **Dhanusha Hasheel** and the approved license text is in the root [LICENSE](../LICENSE) file, created 2026-11-30.
+
+Preliminary repository inspection (developer-reported, **not** a comprehensive secret scan):
+
+- Local Git history filename inspection found only the expected documentation files and `.gitignore`.
+- Git ignore rules were reviewed.
+- A preliminary credential-pattern inspection of `HEAD` returned no matching patterns.
+- A preliminary credential-pattern inspection of the working directory returned no matching patterns.
+
+These checks do **not** guarantee the repository is free of secrets. Never commit secrets, production data, backups, private receipts or credentials to Git; treat exposure in Git history as a release blocker. See push protection below.
+
+Dedicated local secret scanning (developer-reported, actual executed results):
+
+The developer installed **Gitleaks v8.30.1** through WinGet as a **local development security tool**. Gitleaks is **not** an application dependency: it was not added to the project's `package.json`, runtime or build toolchain, and is not part of CI. It was used only for local scanning of the repository.
+
+| Scan | Command | Scope / timing | Result |
+|---|---|---|---|
+| Git history | `gitleaks git --redact --verbose --log-opts="--all" .` | 1 commit; 26,118 bytes; 261 ms | No leaks found |
+| Working directory | `gitleaks dir --redact --verbose .` | 59,877 bytes; 22.2 ms | No leaks found |
+
+These are the actual results reported by the developer from locally executed scans. This dedicated scanning is distinct from the preliminary pattern inspection above and reduces risk, but it does **not** guarantee the repository is free of secrets. A **final scan of the staged snapshot is still required before committing.** Integration of automated secret scanning into CI remains deferred until Step 11; until then secret scanning is a manual gate.
+
+Branch protection: creation of the `main` ruleset is developer-confirmed. Intended rules: require pull requests, restrict deletions, block force pushes, zero required approvals for solo development, require conversation resolution and no bypass actors. **Final configuration and enforcement must be verified before merging the first pull request.** Only mandatory automated CI status checks are deferred until Step 11; manual gates apply until then.
+
+GitHub security features (developer-reported):
+
+| Status | Features |
+|---|---|
+| Enabled | Private vulnerability reporting; dependency graph; Dependabot alerts; Dependabot security updates; grouped security updates; Secret Protection; push protection |
+| Disabled | AI Scan; agentic autofix; Copilot Autofix (developer confirmation) |
+| Deferred to Step 11 | CodeQL; Dependabot version updates; mandatory automated CI quality gates/status checks |
+
+Human review during solo development means developer self-review and explicit approval; it does not constitute independent peer review. AI-generated reviews are advisory only. Engineering process and CI gate policy are authoritative in [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md); rationale is in [ADR-0002](adr/0002-public-github-repository.md).
