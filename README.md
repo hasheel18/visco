@@ -1,8 +1,8 @@
 # Visco
 
-Construction equipment rental website and internal business management system — **application implementation not started**.
+Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 — Foundation. Step 06 (AI permissions and engineering standards) is complete. Step 07 (application folder structure) is in progress, awaiting developer review. No application code, dependencies, database migrations, automated tests or CI configuration are in place yet. Current status is maintained in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md).
+> **Status:** Milestone 01 — Foundation. Frontend foundation implemented and verified; backend, automated tests and CI are not started. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -34,85 +34,79 @@ These capabilities are planned requirements, not implemented features.
 | Finance | Revenue and expense cashbook with private receipts and report export |
 | Content | Structured content, banners, testimonials, FAQ, business settings and SEO metadata |
 
-All admin capabilities are planned requirements; no admin functionality has been implemented.
+All admin capabilities are planned requirements; the current `/admin` route is an unauthenticated foundation placeholder only.
 
 ## Technology stack
 
 | Technology | Responsibility | Status |
 |---|---|---|
-| JavaScript | Shared language across client and server | Approved |
-| React + Vite | Component UI and build tooling | Approved |
-| React Router framework mode | Public SSR and routing in one React application | Approved; integration details pending validation |
-| Tailwind CSS | Consistent responsive styling | Approved |
-| Node.js + Express | Modular REST API backend | Approved |
-| MySQL + mysql2 | Relational integrity, parameterized SQL and transactions without an ORM | Approved |
-| Git + GitHub | Version control, review and protection of `main` | Approved |
-| GitHub Actions | Future automated verification and controlled releases | Approved; mandatory checks deferred to Step 11 |
-| OpenCode | Supervised AI development assistant under a free-only model policy | Approved |
-| Cloudinary | Proposed public equipment media delivery | Proposed; not adopted |
-| Motion, Lucide React, Recharts | Proposed animation, icons and charts | Proposed; not adopted |
-| React Hook Form, Zod | Proposed form handling and validation | Proposed; not adopted |
-| Multer + Cloudinary SDK | Proposed controlled upload integration | Proposed; not adopted |
-| express-session, MySQL session store, Argon2id, otplib, qrcode, Helmet | Proposed authentication and security libraries | Proposed; not adopted |
-| Nodemailer | Proposed SMTP integration | Proposed; not adopted |
-| Vitest, React Testing Library, Supertest, Playwright | Proposed unit, component, API and end-to-end testing | Proposed; setup deferred to Step 11 |
-| Pino, Sentry, UptimeRobot | Proposed logging, error reporting and uptime monitoring | Proposed; not adopted |
+| JavaScript | Shared language across client and server | Implemented for the frontend |
+| React + Vite | Component UI and build tooling | Frontend foundation implemented with pinned dependencies |
+| React Router framework mode | Routing, public SSR and client-oriented admin rendering | Implemented with configuration-based routes |
+| Tailwind CSS | Responsive utility styling | Implemented with v4 Vite plugin and explicit source detection |
+| Node.js + Express | Modular REST API backend | Planned for Step 09; not implemented |
+| MySQL + mysql2 | Relational data, parameterized SQL and transactions | Planned; not implemented |
+| Git + GitHub | Version control and review | In use; branch-protection configuration reviewed, individual restrictions untested |
+| GitHub Actions | Future automated verification and controlled releases | Mandatory checks deferred to Step 11 |
+| OpenCode | Supervised AI development assistant under a free-only model policy | In use |
+| Cloudinary, Motion, Lucide React, Recharts | Proposed media, animation, icons and charts | Proposed; not adopted |
+| React Hook Form, Zod, Nodemailer | Proposed forms, validation and SMTP | Proposed; not adopted |
+| express-session, Argon2id, otplib, qrcode, Helmet | Proposed authentication/security libraries | Proposed; not adopted |
+| Vitest, React Testing Library, Supertest, Playwright | Proposed test stack | Setup deferred to Step 11 |
+| Pino, Sentry, UptimeRobot | Proposed logging, errors and uptime monitoring | Proposed; not adopted |
 
-Exact versions, package management topology, hosting, Docker and external providers remain open. See [TECH_STACK.md](docs/TECH_STACK.md).
+Exact installed frontend versions, their responsibilities and packaging strategy are recorded in [TECH_STACK.md](docs/TECH_STACK.md). Backend dependency versions, Docker, hosting and external providers remain open.
 
 ## High-level architecture
 
 The target is a three-tier modular monolith in one repository:
 
-- One React application with separate public and admin layout trees; public pages use server-side rendering for discoverability.
-- An Express REST API that is authoritative for authentication, permissions, validation and stock calculations.
+- One React application with separate public and admin layout trees; public pages are server-rendered for discoverability.
+- An Express REST API that will be authoritative for authentication, permissions, validation and stock calculations (Step 09).
 - Layered backend boundaries: routes and controllers translate HTTP, services own business rules and transactions, repositories own parameterized SQL, and middleware and validators handle cross-cutting checks.
 - MySQL for relational data; public media through a provider and private attachments through authenticated, non-public storage.
 - Environment-based secrets, separate local/staging/production data and same-origin topology preferred where possible.
 
-SSR integration, deployment topology and physical schema are still being validated in the foundation steps. [ARCHITECTURE.md](docs/ARCHITECTURE.md) is authoritative for topology and trust boundaries.
+React Router framework-mode SSR is implemented and verified locally; global SSR remains enabled, with the admin route rendered client-oriented via `clientLoader`. Express integration, deployment topology and physical schema are not final. [ARCHITECTURE.md](docs/ARCHITECTURE.md) is authoritative for topology and trust boundaries.
 
 ## Repository structure
 
 ```text
 visco/
-├── AGENTS.md                  Agent instructions and approval rules
-├── LICENSE                    Proprietary licence text
-├── README.md                  This overview
-├── .gitignore                 Ignored secrets, outputs and local data
-├── opencode.json              Local tool permission guidance
-├── docs/                      Authoritative project documentation
-├── client/                    Single React application (public + admin)
+├── AGENTS.md, LICENSE, README.md, .gitignore, opencode.json
+├── client/                     Independent npm manifest (no workspaces)
+│   ├── package.json            private, type: module, exact pinned versions
+│   ├── package-lock.json       Reproducible install
+│   ├── vite.config.js          React Router + Tailwind plugins; localhost server
 │   ├── app/
-│   │   ├── routes/            Route modules
-│   │   ├── components/        Shared presentation code
-│   │   ├── lib/               Client-only helpers
-│   │   └── styles/            Styling entry and design tokens
-│   ├── public/                Static assets
-│   └── tests/                 Client unit and component tests
-├── server/                    Express modular monolith
-│   ├── src/
-│   │   ├── config/            Validated configuration and constants
-│   │   ├── db/                Pool, transactions and health checks
-│   │   ├── middleware/        Cross-cutting HTTP checks
-│   │   ├── validators/        Request validation
-│   │   ├── routes/            Versioned route definitions
-│   │   ├── controllers/       HTTP translation
-│   │   ├── services/          Business rules and transactions
-│   │   └── repositories/      Parameterized SQL
-│   └── tests/
-│       ├── unit/              Server unit tests
-│       └── integration/       API integration tests
-├── database/
-│   ├── migrations/            Versioned, forward-safe schema changes
-│   └── seeds/                 Synthetic development data
-└── tests/
-    ├── e2e/                   End-to-end specifications
-    ├── fixtures/              Shared synthetic fixtures
-    └── support/               Cross-layer test helpers
+│   │   ├── root.jsx            HTML document shell and stylesheet import
+│   │   ├── routes.js           Configuration-based route table
+│   │   ├── layouts/            public.jsx, admin.jsx (minimal verification shells)
+│   │   ├── routes/             public/home.jsx, admin/dashboard.jsx
+│   │   ├── components/, lib/   Empty placeholders (.gitkeep)
+│   │   └── styles/app.css      Tailwind v4 with source(none) + @source "../"
+│   ├── public/favicon.svg      Temporary foundation favicon
+│   └── tests/                  Empty placeholder (.gitkeep)
+├── server/                     Express backend — not implemented (Step 09)
+├── database/                   Migrations and seeds — not implemented (Step 10)
+├── tests/                      E2E/fixtures/support placeholders — Step 11
+└── docs/                       Authoritative project documentation
 ```
 
-Each leaf directory currently contains an empty `.gitkeep` placeholder so the structure is trackable in Git. No package manifests, source files, migrations, test specifications or CI configuration have been created.
+The `server/`, `database/` and `tests/` directories still contain their `.gitkeep` placeholders. No migrations, automated test specifications or CI configuration exist.
+
+## Local frontend commands
+
+Run from `client/`. Development and preview are bound to localhost; the admin placeholder must not be exposed publicly.
+
+| Command | Purpose |
+|---|---|
+| `npm ci` | Reproducible install from the lockfile |
+| `npm run dev` | Development at `http://127.0.0.1:5173` (`--host 127.0.0.1` and `server.host`) |
+| `npm run build` | Client and SSR build into `client/build/` |
+| `npm run preview` | Local production-build preview; set shell `HOST=127.0.0.1` first, otherwise the server listens on all interfaces |
+
+Verification results (dependency tree, audit, builds, SSR, manual hydration/navigation checks and CSS reproducibility) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
 
 ## Documentation index
 
@@ -121,14 +115,14 @@ Each leaf directory currently contains an empty `.gitkeep` placeholder so the st
 | [PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Business purpose and goals |
 | [REQUIREMENTS.md](docs/REQUIREMENTS.md) | Functional requirements, business rules and exclusions |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Topology and trust boundaries |
-| [TECH_STACK.md](docs/TECH_STACK.md) | Approved and proposed technologies |
+| [TECH_STACK.md](docs/TECH_STACK.md) | Approved and installed technologies |
 | [DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) | Conceptual data model and integrity requirements |
 | [ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md) | Conventions, Git workflow, gates and DoR/DoD |
 | [SECURITY.md](docs/SECURITY.md) | Authoritative security controls and repository security record |
-| [TESTING.md](docs/TESTING.md) | Testing strategy and critical scenarios |
+| [TESTING.md](docs/TESTING.md) | Testing strategy and foundation verification results |
 | [ROADMAP.md](docs/ROADMAP.md) | Milestones and release checkpoints |
 | [DECISIONS.md](docs/DECISIONS.md) | Decision register and ADR index |
-| [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) | Live status, task log and technical debt |
+| [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) | Authoritative live status, task log and technical debt |
 | [UI_UX_GUIDELINES.md](docs/UI_UX_GUIDELINES.md) | Interface guidance |
 
 ## Development workflow
@@ -136,9 +130,9 @@ Each leaf directory currently contains an empty `.gitkeep` placeholder so the st
 - Read [AGENTS.md](AGENTS.md) before any work. Plans require explicit approval before edits.
 - No dependency installation, schema change, Git operation or deployment without explicit developer approval.
 - Work proceeds in small, reviewable vertical slices with developer self-review and explicit approval; this is not independent peer review.
-- Staged secret scanning is a mandatory manual gate until automated CI integration; automated quality gates and status checks are deferred to Step 11.
+- Staged secret scanning is a mandatory manual gate until automated CI integration; automated tests, ESLint/Prettier and quality gates are deferred to Step 11.
 - AI assistance uses free-only models with human supervision; AI-generated reviews are advisory only.
-- Never commit secrets, production data, backups or private receipts. No install or run commands are documented here because the toolchain is not yet selected or verified.
+- Never commit secrets, production data, backups or private receipts. The admin placeholder is unauthenticated; client rendering and `noindex` are not security controls.
 
 ## License
 
