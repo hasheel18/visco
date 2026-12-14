@@ -10,7 +10,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "migrate:status": "node src/db/migrate-cli.js status",
-    "migrate:up": "node src/db/migrate-cli.js up"
+    "migrate:up": "node src/db/migrate-cli.js up",
+    "test": "node --test tests/unit/config.test.js tests/unit/health.test.js tests/unit/errors.test.js tests/unit/db-config.test.js tests/unit/db-pool.test.js tests/unit/migrations.test.js tests/integration/api.test.js"
   },
   "dependencies": {
     "@react-router/express": "8.5.3",
