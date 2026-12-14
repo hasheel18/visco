@@ -1,6 +1,6 @@
 # Development progress
 
-Status: planning complete; React/React Router/Tailwind frontend foundation and Express 5 backend foundation are implemented and verified locally. MySQL, migrations, automated tests and CI are not implemented. This document does not claim production readiness.
+Status: planning complete; React/React Router/Tailwind frontend foundation, Express 5 backend foundation and the MySQL database foundation are implemented and verified locally with mocked/static checks. Database DDL was not executed against a MySQL server; framework-based automated tests and CI remain deferred to Step 11. This document does not claim production readiness.
 
 Current milestone: 01 — Foundation.
 
@@ -14,8 +14,8 @@ Current milestone: 01 — Foundation.
 6. **Finalize AI permissions and engineering standards** — **Completed** (developer-confirmed; results recorded below).
 7. **Initialize application folder structure** — **Completed** (developer-approved and verified; results recorded below).
 8. **Set up React frontend and SSR** — **Completed**, including Git integration: squash-merged as `33874ea Establish React frontend and SSR foundation (#3)` on `main`.
-9. **Set up Express backend** — Implementation and local verification **complete**; Git integration pending (no commit or pull request created in Step 09).
-10. **Configure MySQL and migrations** — Pending.
+9. **Set up Express backend** — **Completed**; squash-merged as `d49fc50 Merge pull request #4 from hasheel18/feat/express-backend-foundation` on `main`.
+10. **Configure MySQL and migrations** — Implementation and mocked/static verification **complete** (Step 10); Git integration pending. No live MySQL execution or integration test.
 11. **Configure testing and code quality** — Pending. The dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01; installation is deferred until this step and requires developer approval.
 12. **Verify and commit project foundation** — Pending.
 
@@ -150,7 +150,7 @@ Public SSR, admin client rendering, hydration, direct refresh, client-side navig
 
 The Step 08 documentation review was developer-approved subject to final corrections. Git integration is complete: the frontend foundation was squash-merged as `33874ea Establish React frontend and SSR foundation (#3)` on `main`, verified as an ancestor of the current branch.
 
-## Step 09 implementation and verification results (implementation and integration testing complete; Git integration pending)
+## Step 09 implementation and verification results (implementation, integration testing and Git integration complete)
 
 Approved scope: independent Express 5 server package, liveness-only `GET /api/health`, separate Vite/Express development servers with an `/api` proxy, production Express serving API/static assets/React Router SSR from the existing client build, no database/authentication/business endpoints, no CORS and no deployment assumptions.
 
@@ -167,15 +167,48 @@ Approved scope: independent Express 5 server package, liveness-only `GET /api/he
 
 Detailed commands and results are in [TESTING.md](TESTING.md). Group C development integration and Group D production integration were completed with the documented commands: health and 404 contracts, Vite proxy, public SSR, admin hydration and navigation, immutable static assets and favicon, and safe error responses were verified. Browser hydration, navigation and console cleanliness were checked independently with headless Chrome in both modes; `/` and `/admin` produced no browser console errors. React Router's own production server-console log for unknown non-API paths includes stack frames with absolute file paths; the HTTP response contains no stack trace, path or secret. This framework console logging is an accepted observation, not a blocker, and no source change was made. No commit, push, pull request or deployment was performed.
 
+## Step 10 implementation and verification results (implementation and mocked/static verification complete; Git integration pending)
+
+Approved scope: MySQL foundation only — validated DB configuration and secret isolation, lazy `mysql2/promise` pool with graceful shutdown, a custom versioned migration runner with ledger/checksums/advisory lock/DIRTY detection, the 24-table initial business migration, and `node:test` unit coverage. No authentication, business endpoints, repositories, services, inventory, finance workflows, seeds or new dependencies beyond `mysql2`.
+
+| Group | Actual result |
+|---|---|
+| A — Config & secrets | Added `loadDbConfig()` separately from `loadConfig()` so secrets are never in `app.locals.config`; `server/.env.example` holds placeholders only; production requires a password and `NODE_ENV=test` requires a `_test` database name; 10 tests pass. |
+| B — Pool & dependency | Pinned `mysql2@3.26.6` exactly; `npm install` added 9 packages, `npm audit --omit=dev` found 0 vulnerabilities; `createDbPool()` is lazy and injectable; `ping()`, `closePool()` and shutdown wiring added; 11 tests pass. |
+| C — Migration runner | Ordered up/down discovery, SHA-256 checksums, `schema_migrations` ledger and `schema_migrations_state`, `visco_migrations` advisory lock, MySQL ≥8.0.16 validation, DIRTY and interrupted-marker detection, no automatic rerun/rollback/repair; 22 tests pass. |
+| C correction | In-progress marker persisted before DDL, cleared only after the ledger insert; abandoned marker marks DIRTY and blocks later runs; 5 additional tests pass. |
+| D — Business schema | `database/migrations/0001_initial_business_schema.up.sql` defines exactly 24 tables, 23 foreign keys, all `RESTRICT`/`SET NULL`, typed-spec and boolean CHECKs, generated-column expense guard, approved precision; static validator passed; no `.down.sql`. |
+| E — Documentation | Eight documentation files updated; final commands and results recorded below and in [TESTING.md](TESTING.md). |
+
+Key commands and results: `node --test` on the three Step 10 test files → **47 tests, 47 pass, 0 fail**; static SQL validator → 24 tables / 24 statements / 23 FKs; `node --check` on backend sources and tests → exit 0; `npm ls --depth=0` → `express@5.3.0`, `@react-router/express@8.5.3`, `mysql2@3.26.6`; `npm audit --omit=dev` and `npm audit` → 0 vulnerabilities; loopback health check → 200 liveness JSON and clean shutdown. Final Group E commands, including Gitleaks results and the changed-file count, are recorded below.
+
+Verified limitations: no MySQL server was contacted, no migration was executed, and server version/locking/recovery behavior is covered only by mocks and static inspection. The `node --test tests/unit/` directory form is unsupported on Node v24.11.1; explicit file paths are required. Step 09 Git integration is complete in merge commit `d49fc50`; Step 10 Git integration is still pending and requires separate approval.
+
+### Group E final verification (2026-12-15) — actual results
+
+| Check | Command | Actual result |
+|---|---|---|
+| Syntax | `node --check` on 9 backend sources and 3 Step 10 test files | Exit 0, no output |
+| Unit suite | `node --test tests/unit/db-config.test.js tests/unit/db-pool.test.js tests/unit/migrations.test.js` from `server/` | 47 tests, 47 pass, 0 fail (246.2 ms) |
+| Dependency tree | `npm ls --depth=0`; `npm ls mysql2 --all` from `server/` | `express@5.3.0`, `@react-router/express@8.5.3`, `mysql2@3.26.6`; no other direct packages |
+| Dependency audit | `npm audit --omit=dev`; `npm audit` from `server/` | Both reported `found 0 vulnerabilities`; no fixes applied |
+| Secret scan — history | `gitleaks git --redact --verbose --log-opts="--all" .` from repository root | 5 commits scanned, ~302.05 KB in 209 ms; **no leaks found** |
+| Secret scan — working tree | `gitleaks dir --redact --verbose .` from repository root | ~609.45 KB in 307 ms; **no leaks found** |
+| Health and shutdown | Loopback `startServer()` + `fetch /api/health` + `shutdown()` from `server/` | 200 liveness JSON unchanged; shutdown completed; `server.listening === false` |
+| Working tree | `git status --short`, `git diff --stat` | 20 changed files total (12 implementation + 8 documentation), exactly the PR cap; no unrelated paths |
+| Secret files | `git check-ignore -v server/.env.example`; `git check-ignore -v server/.env` | Example matched by negation rule `!.env.example` (trackable); real `.env` matched by `.env` (ignored) |
+
+Git emitted a benign `LF will be replaced by CRLF` normalization warning for `docs/DATABASE_DESIGN.md`; no content problem was identified. No database was contacted, no migration was run, and no Git write operation was performed during verification.
+
 ## Technical debt log
 
 Format: ID / priority / impact / proposed resolution / status. No entries recorded yet. Record debt here as it is identified and fix it in small slices; see [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md#13-dependencies-and-technical-debt).
 
 ## Current task and next step
 
-Current task: Step 09 Git integration, **pending**. Step 08 is fully complete, including the merged frontend foundation commit `33874ea Establish React frontend and SSR foundation (#3)`. Step 09 implementation, dependency verification and Groups B, C and D integration testing are complete; Group D passed with the accepted React Router server-console logging observation. No commit, push, pull request or deployment was performed. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
+Current task: Step 10 Group E documentation and final verification, **in progress**. Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4). Step 10 Groups A–D are implemented and reviewed; documentation updates are being applied. No commit, push, pull request or deployment has been performed for Step 10. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
 
-Next step on approval: review and commit Step 09 on `feat/express-backend-foundation`, then merge through a pull request, followed by Step 10 (MySQL and migrations) and Step 11 (testing and code quality). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged Gitleaks scans passed per developer confirmation but do not guarantee an absence of secrets, and staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration at Step 11; automated secret scanning in CI, ESLint/Prettier, automated tests, CodeQL, Dependabot version updates and mandatory CI gates at Step 11; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No installation, schema change or Git operation without approval.
+Next step on approval: final Group E verification and Git integration for Step 10, then Step 11 (testing and code quality). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration at Step 11; automated secret scanning in CI, Vitest/RTL/Supertest/Playwright, ESLint/Prettier, CodeQL, Dependabot version updates and mandatory CI gates at Step 11; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No installation, schema change or Git operation without approval.
 
 ## Session handover template
 

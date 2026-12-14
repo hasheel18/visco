@@ -2,7 +2,7 @@
 
 Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 — Foundation. Frontend and Express backend foundations are implemented and verified locally; MySQL, automated tests and CI are not started. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
+> **Status:** Milestone 01 — Foundation. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server and framework-based automated tests and CI are deferred to Step 11. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -45,7 +45,7 @@ All admin capabilities are planned requirements; the current `/admin` route is a
 | React Router framework mode | Routing, public SSR and client-oriented admin rendering | Implemented with configuration-based routes |
 | Tailwind CSS | Responsive utility styling | Implemented with v4 Vite plugin and explicit source detection |
 | Node.js + Express | HTTP API foundation, static assets and React Router SSR host | Implemented in Step 09 with Express 5; `GET /api/health` only |
-| MySQL + mysql2 | Relational data, parameterized SQL and transactions | Planned; not implemented |
+| MySQL + mysql2 | Relational data, parameterized SQL and transactions | Foundation implemented in Step 10: lazy pool, validated config, migration runner and 24-table initial schema; no business repositories or endpoints yet |
 | Git + GitHub | Version control and review | In use; branch-protection configuration reviewed, individual restrictions untested |
 | GitHub Actions | Future automated verification and controlled releases | Mandatory checks deferred to Step 11 |
 | OpenCode | Supervised AI development assistant under a free-only model policy | In use |
@@ -67,7 +67,7 @@ The target is a three-tier modular monolith in one repository:
 - MySQL for relational data; public media through a provider and private attachments through authenticated, non-public storage.
 - Environment-based secrets, separate local/staging/production data and same-origin topology preferred where possible.
 
-React Router framework-mode SSR is implemented and verified locally; global SSR remains enabled, with the admin route rendered client-oriented via `clientLoader`. Express integration is implemented: separate Vite and Express servers in development (Vite proxies `/api`), and one Express process serving API, static assets and SSR in production. Deployment topology and physical schema are not final. [ARCHITECTURE.md](docs/ARCHITECTURE.md) is authoritative for topology and trust boundaries.
+React Router framework-mode SSR is implemented and verified locally; global SSR remains enabled, with the admin route rendered client-oriented via `clientLoader`. Express integration is implemented: separate Vite and Express servers in development (Vite proxies `/api`), and one Express process serving API, static assets and SSR in production. The physical schema is defined in the Step 10 initial migration; deployment topology is not final. [ARCHITECTURE.md](docs/ARCHITECTURE.md) is authoritative for topology and trust boundaries.
 
 ## Repository structure
 
@@ -87,15 +87,16 @@ visco/
 │   │   └── styles/app.css      Tailwind v4 with source(none) + @source "../"
 │   ├── public/favicon.svg      Temporary foundation favicon
 │   └── tests/                  Empty placeholder (.gitkeep)
-├── server/                     Independent npm manifest; Express 5 API and SSR host (Step 09)
+├── server/                     Independent npm manifest; Express 5 API, SSR host and DB foundation (Steps 09–10)
 │   ├── package.json, package-lock.json
-│   └── src/                    app.js, server.js, config/, routes/, controllers/, middleware/
-├── database/                   Migrations and seeds — not implemented (Step 10)
+│   ├── .env.example            Placeholders only; runtime DML and migration DDL credentials
+│   └── src/                    app.js, server.js, config/, routes/, controllers/, middleware/, db/
+├── database/                   Migration SQL files; seeds placeholder
 ├── tests/                      E2E/fixtures/support placeholders — Step 11
 └── docs/                       Authoritative project documentation
 ```
 
-The `database/` and `tests/` directories still contain their `.gitkeep` placeholders. `server/src/db/`, `services/`, `repositories/` and `validators/` remain placeholders for future slices. No migrations, automated test specifications or CI configuration exist.
+The `tests/` directory still contains its `.gitkeep` placeholders. `database/migrations/` contains the initial 24-table business migration; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `services`, `repositories` and `validators/` remain placeholders. A `node:test` unit suite exists for Step 10 database code; the framework-based automated test suite and CI remain deferred to Step 11.
 
 ## Local development and production commands
 
@@ -108,6 +109,9 @@ Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` 
 | `client/` | `npm run dev:api` | Express dev server on `127.0.0.1:3001` (run in a second terminal) |
 | `server/` | `npm ci` | Reproducible server install from the lockfile |
 | `server/` | `npm run dev` | Express dev server with restart on file changes |
+| `server/` | copy `.env.example` to `.env` and set local values | Supply DB settings; real credentials must never be committed |
+| `server/` | `npm run migrate:status` | Report server version, DIRTY state and applied/pending migrations |
+| `server/` | `npm run migrate:up` | Apply pending migrations with the separate DDL-capable account |
 | `client/` | `npm run build` | Client and SSR build into `client/build/` |
 | repository root | `$env:NODE_ENV = "production"; $env:PORT = "3020"; node server/src/server.js` | Production-style Express server (PowerShell example; run after the client build) |
 | `client/` | `npm run preview` | Temporary `@react-router/serve` preview, retained as a fallback |
