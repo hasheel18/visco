@@ -7,7 +7,7 @@ Targets: all critical workflows pass; at least 80% critical business logic cover
 
 ## Step 08 foundation verification (completed; not an automated test suite)
 
-Automated testing infrastructure (Vitest, React Testing Library, Supertest, Playwright), ESLint/Prettier and CI/CD are **deferred to Step 11**. No automated test suite exists yet; the results below are tool-observed command outputs or developer-confirmed manual checks, recorded with their source.
+Automated testing infrastructure (Vitest, React Testing Library, Supertest, Playwright), ESLint/Prettier and CI/CD are **deferred to Step 11**. At Step 08 no automated test suite existed; the results below are tool-observed command outputs or developer-confirmed manual checks, recorded with their source. The Step 10 `node:test` suite described later is separate and does not replace the deferred framework-based suite.
 
 | Check | Source | Actual result |
 |---|---|---|
@@ -57,3 +57,19 @@ Development and production integration tests were executed with the documented c
 Accepted observation: React Router logs its own `Error: No route matches URL ...` with stack frames and absolute `C:\...\server\node_modules\...` paths to the **production server console** for unknown non-API paths. The HTTP response remains a safe HTML 404 with no stack trace, filesystem path or secret. This framework console logging is accepted and is not a blocker; suppressing it would require a source change outside the approved scope. On that deliberate bad URL the browser logs the expected 404 resource error and React Router's error object; clean `/` and `/admin` loads produced no browser console errors.
 
 These foundation checks do **not** establish comprehensive accessibility compliance, complete security verification or production readiness. They do not replace the critical-scenario catalogue above, which remains to be automated in Step 11. Keep development servers bound to localhost (dev via `--host 127.0.0.1`; preview via shell `HOST=127.0.0.1`) and do not expose the unauthenticated admin placeholder publicly.
+
+## Step 10 database foundation verification (completed; mocked/static verification, not a MySQL integration suite)
+
+The suite uses Node's built-in `node:test` and `node:assert` — no test framework or new dependency. All cases inject mocks; **no database was contacted**. Results recorded from the command run:
+
+| Check | Command / context | Actual result |
+|---|---|---|
+| Unit suite | `node --test tests/unit/db-config.test.js tests/unit/db-pool.test.js tests/unit/migrations.test.js` from `server/` | 47 tests, 47 pass, 0 fail (10 config, 10 pool, 27 migration) |
+| Syntax | `node --check` on backend sources and the three test files | Exit 0 |
+| Dependency tree | `npm ls --depth=0`; `npm ls mysql2 --all` | `express@5.3.0`, `@react-router/express@8.5.3`, `mysql2@3.26.6`; transitive peer `@types/node@26.6.12` only |
+| Dependency audit | `npm audit --omit=dev`; `npm audit` | Both reported `found 0 vulnerabilities` |
+| Static SQL validation | Temporary script using the runner's own `splitStatements`, `extractCreatedTables` and `loadMigrations` helpers | 24 tables, 24 DDL statements, 23 foreign keys, all approved deletion policies and constraints verified; script deleted after use |
+| Health preservation | Loopback `startServer()` + `fetch /api/health` + `shutdown()` | 200 liveness JSON unchanged; pool close is a no-op when uninitialized; `server.listening === false` after shutdown |
+| Secret scanning | `gitleaks git --redact --verbose --log-opts="--all" .` and `gitleaks dir --redact --verbose .` from repository root | History: 5 commits / ~302.05 KB / 209 ms, no leaks found; working tree: ~609.45 KB / 307 ms, no leaks found |
+
+Not verified: the DDL was never applied to a MySQL server; server version validation, advisory locking, DIRTY recovery and generated-column uniqueness are covered by mocks and static inspection only. An isolated synthetic `*_test` database and explicit approval would be required for integration verification. The critical-scenario catalogue at the top of this document remains to be automated in Step 11.

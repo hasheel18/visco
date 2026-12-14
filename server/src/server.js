@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 
 import { createApp } from "./app.js";
 import { loadConfig } from "./config/index.js";
+import { dbPool } from "./db/pool.js";
 
 async function loadServerBuild(config) {
   try {
@@ -44,19 +45,20 @@ export async function startServer(config = loadConfig()) {
     process.exitCode = 1;
   });
 
-  function shutdown(signal = "manual") {
-    return new Promise((resolve, reject) => {
-      console.log(`[visco-server] ${signal} received; shutting down.`);
+  async function shutdown(signal = "manual") {
+    console.log(`[visco-server] ${signal} received; shutting down.`);
+    await new Promise((resolve, reject) => {
       server.close((error) => {
         if (error) {
           console.error("[visco-server] shutdown error:", error.message);
           reject(error);
           return;
         }
-        console.log("[visco-server] shutdown complete.");
         resolve();
       });
     });
+    await dbPool.closePool();
+    console.log("[visco-server] shutdown complete.");
   }
 
   return { server, shutdown };

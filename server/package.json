@@ -8,10 +8,13 @@
   },
   "scripts": {
     "dev": "node --watch src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "migrate:status": "node src/db/migrate-cli.js status",
+    "migrate:up": "node src/db/migrate-cli.js up"
   },
   "dependencies": {
     "@react-router/express": "8.5.3",
-    "express": "5.3.0"
+    "express": "5.3.0",
+    "mysql2": "3.26.6"
   }
 }
