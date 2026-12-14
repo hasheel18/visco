@@ -19,4 +19,41 @@ Automated testing infrastructure (Vitest, React Testing Library, Supertest, Play
 | Public SSR, admin client rendering, hydration, direct refresh, client-side navigation and smoke tests | Developer-confirmed manual checks | Successful; not independently re-executed |
 | `/favicon.ico` 404 | Developer-observed and corrected | Resolved by declaring `/favicon.svg` in the root document; no ICO tool or dependency introduced; a direct manual `/favicon.ico` request still has no matching asset |
 
+## Step 09 Express foundation verification (completed; direct smoke checks, not an automated suite)
+
+No test framework was introduced; the temporary scripts used below were deleted after execution.
+
+| Check | Command / context | Actual result |
+|---|---|---|
+| Backend syntax | `node --check` on `app.js`, `server.js`, `config/index.js`, `controllers/health.js`, `routes/api.js`, `middleware/errors.js` | Exit 0 |
+| Dependency review | `npm ls --depth=0`; `npm ls react-router express @react-router/express --all`; `npm audit --omit=dev` in `server/` | Direct deps `express@5.3.0` and `@react-router/express@8.5.3`; peer-resolved `react-router@8.5.3` deduped; `found 0 vulnerabilities` |
+| Dependency resolution | `import.meta.resolve("react-router")` from `server/` and `client/` | Two physical copies, both version 8.5.3: `server/node_modules/react-router/dist/production/index.js` and `client/node_modules/react-router/dist/production/index.js` |
+| Development servers | `npm run dev` in `server/` and `npm run dev` in `client/` | Express listened on `127.0.0.1:3001`; Vite on `127.0.0.1:5173`; `/api` proxy behavior was verified by the HTTP fetch checks below, not from Vite console output |
+| Development API | Temporary fetch script against ports 3001 and 5173 | `/api/health` returned 200 with the expected JSON through both direct and proxied routes; `X-Powered-By` absent; `/api/does-not-exist` returned JSON 404 in both; malformed JSON `POST` returned JSON 400 `INVALID_JSON`; Express root returned JSON 404 |
+| Development frontend | Same temporary fetch script | `/` returned 200 HTML containing `PUBLIC_SERVER_VERIFICATION_DATA` and the expected title; `/admin` returned 200 HTML with `noindex, nofollow`, `ADMIN_FALLBACK_VERIFICATION`, the development warning and no client-loader marker in the SSR shell |
+| Graceful shutdown | Temporary script importing `startServer` and calling `shutdown("test")` | Health check 200; logs showed `test received; shutting down.` and `shutdown complete.`; `server.listening` was `false` afterward |
+| Client build | `npm run build` in `client/` | Client 108 modules and SSR 10 modules built successfully; `build/client/assets/` and `build/server/index.js` regenerated |
+| Production startup | `$env:NODE_ENV='production'; $env:PORT='3020'; node server/src/server.js` from repository root | Logged `production listening on http://127.0.0.1:3020`; absolute build paths worked without `client/` as cwd |
+| Production API | Temporary fetch script against port 3020 | `/api/health` 200 with `environment: "production"`; `X-Powered-By` absent; unknown API route JSON 404; malformed JSON 400 `INVALID_JSON` |
+| Production SSR | Same temporary fetch script | `/` 200 HTML with SSR marker/title and `/assets/...` references; `/admin` 200 HTML with `noindex, nofollow`, fallback marker, client-loader asset and warning; unknown non-API path returned React Router HTML 404 |
+| Production assets | Same temporary fetch script and a direct CSS fetch | `/favicon.svg` 200 `image/svg+xml`; four referenced JS assets 200 with `public, max-age=31536000, immutable`; `root-4oJwyPv5.css` 200 `text/css; charset=utf-8` |
+
+A Windows `process.kill(pid, "SIGINT")` attempt terminated the process before the signal handler could log, so graceful shutdown was verified by invoking the same `shutdown()` function directly rather than by OS signal delivery. React Router logged its own 404 stack in the server console for an unknown non-API path; the HTTP response was a safe HTML 404 with no stack trace. Browser hydration, navigation and console cleanliness were subsequently checked independently in Groups C and D (below). No deployment readiness, hosting topology or production data check is claimed.
+
+## Step 09 Groups C and D integration verification (completed; read-only testing, not an automated suite)
+
+Development and production integration tests were executed with the documented commands; no source files or dependencies were changed and no test framework was added. Browser checks used headless Chrome through its DevTools protocol.
+
+| Check | Context | Actual result |
+|---|---|---|
+| Group C development | `npm run dev` in `server/` and `npm run dev` in `client/` | Express on `127.0.0.1:3001`; Vite on `127.0.0.1:5173`; direct and proxied `/api/health` 200; direct and proxied unknown API route JSON 404 |
+| Group C public and admin | HTTP plus headless Chrome | `/` 200 with SSR marker and title; `/admin` 200 with `noindex, nofollow` and fallback marker; the client loader replaced the fallback with `ADMIN_CLIENT_VERIFICATION_READY` on direct load; home/admin client-side navigation worked; 0 browser console errors |
+| Group D build and startup | `npm run build` in `client/`; `$env:NODE_ENV = "production"; $env:PORT = "3020"; node server/src/server.js` from repository root | Client 108 modules and SSR 10 modules built; Express logged production listening on `127.0.0.1:3020`; absolute build paths resolved from the repository root |
+| Group D API | Fetch against port 3020 | `/api/health` 200 with `environment: "production"`; unknown API route JSON 404 for GET and POST; malformed JSON 400 `INVALID_JSON`; oversized JSON 413 `PAYLOAD_TOO_LARGE`; `X-Powered-By` absent |
+| Group D public and admin | HTTP plus headless Chrome | `/` 200 with SSR title and marker; `/admin` 200 with `noindex, nofollow`, fallback marker and client-loader asset; hydration and direct load produced `ADMIN_CLIENT_VERIFICATION_READY`; home/admin navigation worked |
+| Group D assets | Fetched all HTML-referenced assets and the favicon | Six JS and one CSS asset returned 200 with `public, max-age=31536000, immutable`; `/favicon.svg` 200 `image/svg+xml` |
+| Group D error safety | Scanned response bodies | API error responses and the unknown non-API HTML 404 contained no stack traces, filesystem paths or secrets; the HTML 404 includes React Router's serialized route-not-found message for hydration only |
+
+Accepted observation: React Router logs its own `Error: No route matches URL ...` with stack frames and absolute `C:\...\server\node_modules\...` paths to the **production server console** for unknown non-API paths. The HTTP response remains a safe HTML 404 with no stack trace, filesystem path or secret. This framework console logging is accepted and is not a blocker; suppressing it would require a source change outside the approved scope. On that deliberate bad URL the browser logs the expected 404 resource error and React Router's error object; clean `/` and `/admin` loads produced no browser console errors.
+
 These foundation checks do **not** establish comprehensive accessibility compliance, complete security verification or production readiness. They do not replace the critical-scenario catalogue above, which remains to be automated in Step 11. Keep development servers bound to localhost (dev via `--host 127.0.0.1`; preview via shell `HOST=127.0.0.1`) and do not expose the unauthenticated admin placeholder publicly.

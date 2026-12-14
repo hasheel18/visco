@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "react-router dev --host 127.0.0.1",
+    "dev:api": "npm --prefix ../server run dev",
     "build": "react-router build",
     "preview": "react-router-serve ./build/server/index.js"
   },

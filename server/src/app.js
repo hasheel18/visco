@@ -1,0 +1,65 @@
+import path from "node:path";
+
+import { createRequestHandler } from "@react-router/express";
+import express from "express";
+
+import { createHealthController } from "./controllers/health.js";
+import {
+  apiNotFoundHandler,
+  errorHandler,
+  notFoundHandler,
+} from "./middleware/errors.js";
+import { createApiRouter } from "./routes/api.js";
+
+function toExpressPath(publicPath) {
+  const value = String(publicPath ?? "/");
+  const normalized = value.startsWith("/") ? value : `/${value}`;
+  return normalized.length > 1 ? normalized.replace(/\/+$/, "") : "/";
+}
+
+export function createApp({ config, build = null }) {
+  const app = express();
+  app.disable("x-powered-by");
+  app.locals.config = config;
+
+  // Scoped to /api so React Router actions keep their raw request stream.
+  app.use("/api", express.json({ limit: config.jsonBodyLimit }));
+
+  const healthController = createHealthController(config);
+  app.use("/api", createApiRouter({ healthController }));
+  app.use("/api", apiNotFoundHandler);
+
+  if (build) {
+    const publicPath = toExpressPath(build.publicPath);
+    const assetsPath = publicPath === "/" ? "/assets" : `${publicPath}/assets`;
+
+    app.use(
+      assetsPath,
+      express.static(path.join(build.assetsBuildDirectory, "assets"), {
+        immutable: true,
+        maxAge: "1y",
+      }),
+    );
+    app.use(
+      publicPath,
+      express.static(build.assetsBuildDirectory, {
+        index: false,
+        maxAge: "1h",
+      }),
+    );
+    app.use(
+      "/.well-known",
+      express.static(path.join(build.assetsBuildDirectory, ".well-known")),
+    );
+
+    app.all(
+      "/{*splat}",
+      createRequestHandler({ build, mode: config.environment }),
+    );
+  } else {
+    app.use(notFoundHandler);
+  }
+
+  app.use(errorHandler);
+  return app;
+}

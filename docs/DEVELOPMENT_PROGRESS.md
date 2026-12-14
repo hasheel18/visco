@@ -1,6 +1,6 @@
 # Development progress
 
-Status: planning complete; foundation/tooling verification largely complete; React/React Router/Tailwind frontend foundation implemented and verified locally. Express, MySQL, migrations, automated tests and CI are not implemented. This document does not claim production readiness.
+Status: planning complete; React/React Router/Tailwind frontend foundation and Express 5 backend foundation are implemented and verified locally. MySQL, migrations, automated tests and CI are not implemented. This document does not claim production readiness.
 
 Current milestone: 01 — Foundation.
 
@@ -13,8 +13,8 @@ Current milestone: 01 — Foundation.
 5. **Evaluate and select free AI models** — Preliminary evaluation completed.
 6. **Finalize AI permissions and engineering standards** — **Completed** (developer-confirmed; results recorded below).
 7. **Initialize application folder structure** — **Completed** (developer-approved and verified; results recorded below).
-8. **Set up React frontend and SSR** — Implementation, verification and documentation review **complete (developer-approved subject to these corrections); Git integration pending**. The step is not fully complete until Git integration is approved.
-9. **Set up Express backend** — Pending.
+8. **Set up React frontend and SSR** — **Completed**, including Git integration: squash-merged as `33874ea Establish React frontend and SSR foundation (#3)` on `main`.
+9. **Set up Express backend** — Implementation and local verification **complete**; Git integration pending (no commit or pull request created in Step 09).
 10. **Configure MySQL and migrations** — Pending.
 11. **Configure testing and code quality** — Pending. The dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01; installation is deferred until this step and requires developer approval.
 12. **Verify and commit project foundation** — Pending.
@@ -98,7 +98,7 @@ Verification was read-only: directory listings, `.gitkeep` inventory and emptine
 
 Step 07 note: at the time of that step, route conventions, SSR/Express topology and package management were undecided. Step 08 subsequently approved and implemented configuration-based routing, local SSR verification and independent client/server manifests; Express integration topology and cross-package dependency resolution remain open (see Step 08 results below). All Step 06 completion records and outstanding risks (untested individual branch-protection restrictions, staged secret-scanning manual gate, deferred CI gates, provider privacy and other pending decisions) remain unchanged.
 
-## Step 08 implementation and verification results (implementation, verification and documentation review complete; Git integration pending)
+## Step 08 implementation and verification results (implementation, verification, documentation review and Git integration complete)
 
 ### Implemented frontend foundation
 
@@ -108,7 +108,7 @@ Step 07 note: at the time of that step, route conventions, SSR/Express topology 
 | Routing and rendering | React Router framework mode with configuration-based `app/routes.js`; public home at `/` uses a server `loader`, admin placeholder at `/admin` uses `clientLoader` + `HydrateFallback`. Global SSR remains enabled; no SPA mode. |
 | Files | `client/vite.config.js`, `client/app/root.jsx`, `client/app/routes.js`, `client/app/{layouts/public,layouts/admin,routes/public/home,routes/admin/dashboard}.jsx`, `client/app/styles/app.css`, `client/public/favicon.svg`, `client/package.json`, `client/package-lock.json`. |
 | Styling | Tailwind CSS v4 via `@tailwindcss/vite`; `app.css` uses `@import "tailwindcss" source(none);` plus `@source "../"` (scans all of `client/app/`, including future routes/layouts/components). No legacy `tailwind.config.js` or PostCSS config. |
-| Temporary items | `client/public/favicon.svg` is a temporary V/blue `#2563EB` foundation favicon, not final brand identity. `@react-router/serve@8.5.3` is a temporary devDependency for production-build preview and is due for removal when Express takes over in Step 09. |
+| Temporary items | `client/public/favicon.svg` is a temporary V/blue `#2563EB` foundation favicon, not final brand identity. `@react-router/serve@8.5.3` was a temporary devDependency for production-build preview; it was retained after Step 09 as a fallback because Express production serving was verified independently. |
 
 ### Commands used locally (for future reference; no install now)
 
@@ -144,11 +144,28 @@ Public SSR, admin client rendering, hydration, direct refresh, client-side navig
 ### Security and integration limitations
 
 - Admin is an unauthenticated development placeholder: no authentication, authorization, API, database or stored credentials. Client rendering and `noindex` are not security controls.
-- Express integration (Step 09) remains unverified: the client build output must be resolved from `client/build`, and two independent manifests may each install `react-router@8.5.3`, risking duplicate module instances under `@react-router/express`. Rework is possible; identical pinned versions and `npm ls` checks mitigate but do not eliminate the risk.
+- Express integration was unresolved at Step 08; it was implemented and smoke-tested in Step 09 (see below). The client build output is resolved from `client/build` using absolute paths, and two identical `react-router@8.5.3` copies remain a documented integration risk rather than a proven runtime failure.
 - Automated tests, ESLint/Prettier and CI/CD remain deferred to Step 11. No full production readiness, comprehensive accessibility compliance or complete security verification is claimed.
 - Staged secret scanning remains a manual gate; individual branch-protection restrictions are untested; hosting topology, API contract, physical schema, auth design and external providers remain unresolved.
 
-The Step 08 documentation review was developer-approved subject to these final corrections. This step is **not** fully complete until Git integration is approved by the developer.
+The Step 08 documentation review was developer-approved subject to final corrections. Git integration is complete: the frontend foundation was squash-merged as `33874ea Establish React frontend and SSR foundation (#3)` on `main`, verified as an ancestor of the current branch.
+
+## Step 09 implementation and verification results (implementation and integration testing complete; Git integration pending)
+
+Approved scope: independent Express 5 server package, liveness-only `GET /api/health`, separate Vite/Express development servers with an `/api` proxy, production Express serving API/static assets/React Router SSR from the existing client build, no database/authentication/business endpoints, no CORS and no deployment assumptions.
+
+| Area | Actual result |
+|---|---|
+| Dependencies | Created `server/package.json` and `server/package-lock.json` with exact pinned direct dependencies `express@5.3.0` and `@react-router/express@8.5.3`; `engines.node >=22.22.0`. npm peer-resolved `react-router@8.5.3` and `react@19.3.1` under `server/node_modules`; `react-dom` was not installed because it is an optional peer. `npm audit --omit=dev` found 0 vulnerabilities. `npm view` confirmed adapter peer support for Express `^4.22.2 || ^5` and exact React Router 8.5.3; runtime Node.js v24.11.1 satisfies all declared engines. |
+| Files | Created `server/src/app.js`, `server/src/server.js`, `server/src/config/index.js`, `server/src/controllers/health.js`, `server/src/routes/api.js` and `server/src/middleware/errors.js`. Added a `/api` proxy to `client/vite.config.js` and a `dev:api` script to `client/package.json`. No new empty business-layer files were created; `db/`, `services/`, `repositories/` and `validators/` remain approved placeholders. |
+| Health and API | `GET /api/health` returns 200 JSON with `service`, `status`, `environment` and `timestamp` only; no database or dependency claim. Unknown API routes return JSON 404; malformed JSON returns JSON 400 `INVALID_JSON`; oversized JSON is mapped to 413. `X-Powered-By` is disabled. JSON parsing is scoped to `/api` so React Router action request streams are untouched. |
+| Development | Express listens on `127.0.0.1:3001`; Vite remains on `127.0.0.1:5173`. Direct and proxied `/api/health` both returned 200; direct and proxied unknown API routes both returned JSON 404. Public SSR and the admin placeholder HTML were unchanged apart from the proxy configuration. |
+| Production | Built the client, then launched `NODE_ENV=production PORT=3020 node server/src/server.js` from the repository root. Express resolved `client/build/` absolutely, served API first, static assets and favicon, then React Router SSR via `@react-router/express`. Public SSR marker, admin `noindex, nofollow` and client-loader asset, immutable JS assets, CSS and favicon were verified. Unknown API paths returned JSON 404; unknown non-API paths returned React Router HTML 404. |
+| Dependency resolution | Two physical `react-router@8.5.3` copies remain (`client/node_modules` and `server/node_modules`). Both resolved at the same version and both SSR/dev smoke tests succeeded without module-resolution failure. Matching versions are not treated as proof of runtime compatibility; the duplicate-instance risk is reduced but not eliminated. |
+| Graceful shutdown | `startServer()` returns a `shutdown()` function; a direct invocation logged shutdown start/completion and left `server.listening === false`. A Windows `process.kill(..., "SIGINT")` attempt terminated the process before the handler could log, so OS signal delivery remains unverified on this platform. |
+| Temporary artifacts | Three smoke scripts were created under ignored `tmp/`, executed, and deleted; no test framework was added and no existing build output was removed except by the normal client rebuild. |
+
+Detailed commands and results are in [TESTING.md](TESTING.md). Group C development integration and Group D production integration were completed with the documented commands: health and 404 contracts, Vite proxy, public SSR, admin hydration and navigation, immutable static assets and favicon, and safe error responses were verified. Browser hydration, navigation and console cleanliness were checked independently with headless Chrome in both modes; `/` and `/admin` produced no browser console errors. React Router's own production server-console log for unknown non-API paths includes stack frames with absolute file paths; the HTTP response contains no stack trace, path or secret. This framework console logging is an accepted observation, not a blocker, and no source change was made. No commit, push, pull request or deployment was performed.
 
 ## Technical debt log
 
@@ -156,9 +173,9 @@ Format: ID / priority / impact / proposed resolution / status. No entries record
 
 ## Current task and next step
 
-Current task: Step 08 Git integration, **pending**. Step 08 implementation, verification and documentation review are complete (developer-approved subject to the final corrections recorded here); the step is **not** fully complete until Git integration is approved. Step 07 — Initialize application folder structure — and Step 06 — Finalize AI permissions and engineering standards — are completed (developer-approved/confirmed; results above). Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
+Current task: Step 09 Git integration, **pending**. Step 08 is fully complete, including the merged frontend foundation commit `33874ea Establish React frontend and SSR foundation (#3)`. Step 09 implementation, dependency verification and Groups B, C and D integration testing are complete; Group D passed with the accepted React Router server-console logging observation. No commit, push, pull request or deployment was performed. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
 
-Next step on approval: complete Step 08 Git integration, then proceed through the Milestone 01 checklist with Step 09 (Express backend), which requires its own approved implementation plan. Verify exact backend dependency versions and compatibility where still pending. Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged Gitleaks scans passed per developer confirmation but do not guarantee an absence of secrets, and staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration at Step 11; automated secret scanning in CI, ESLint/Prettier, automated tests, CodeQL, Dependabot version updates and mandatory CI gates at Step 11; Express integration and cross-package dependency resolution; admin authentication/authorization design. No installation, schema change or Git operation without approval.
+Next step on approval: review and commit Step 09 on `feat/express-backend-foundation`, then merge through a pull request, followed by Step 10 (MySQL and migrations) and Step 11 (testing and code quality). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged Gitleaks scans passed per developer confirmation but do not guarantee an absence of secrets, and staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration at Step 11; automated secret scanning in CI, ESLint/Prettier, automated tests, CodeQL, Dependabot version updates and mandatory CI gates at Step 11; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No installation, schema change or Git operation without approval.
 
 ## Session handover template
 

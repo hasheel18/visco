@@ -2,7 +2,7 @@
 
 Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 — Foundation. Frontend foundation implemented and verified; backend, automated tests and CI are not started. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
+> **Status:** Milestone 01 — Foundation. Frontend and Express backend foundations are implemented and verified locally; MySQL, automated tests and CI are not started. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -44,7 +44,7 @@ All admin capabilities are planned requirements; the current `/admin` route is a
 | React + Vite | Component UI and build tooling | Frontend foundation implemented with pinned dependencies |
 | React Router framework mode | Routing, public SSR and client-oriented admin rendering | Implemented with configuration-based routes |
 | Tailwind CSS | Responsive utility styling | Implemented with v4 Vite plugin and explicit source detection |
-| Node.js + Express | Modular REST API backend | Planned for Step 09; not implemented |
+| Node.js + Express | HTTP API foundation, static assets and React Router SSR host | Implemented in Step 09 with Express 5; `GET /api/health` only |
 | MySQL + mysql2 | Relational data, parameterized SQL and transactions | Planned; not implemented |
 | Git + GitHub | Version control and review | In use; branch-protection configuration reviewed, individual restrictions untested |
 | GitHub Actions | Future automated verification and controlled releases | Mandatory checks deferred to Step 11 |
@@ -55,19 +55,19 @@ All admin capabilities are planned requirements; the current `/admin` route is a
 | Vitest, React Testing Library, Supertest, Playwright | Proposed test stack | Setup deferred to Step 11 |
 | Pino, Sentry, UptimeRobot | Proposed logging, errors and uptime monitoring | Proposed; not adopted |
 
-Exact installed frontend versions, their responsibilities and packaging strategy are recorded in [TECH_STACK.md](docs/TECH_STACK.md). Backend dependency versions, Docker, hosting and external providers remain open.
+Exact installed client and server versions, their responsibilities and packaging strategy are recorded in [TECH_STACK.md](docs/TECH_STACK.md). Docker, hosting and external providers remain open.
 
 ## High-level architecture
 
 The target is a three-tier modular monolith in one repository:
 
 - One React application with separate public and admin layout trees; public pages are server-rendered for discoverability.
-- An Express REST API that will be authoritative for authentication, permissions, validation and stock calculations (Step 09).
+- An Express REST API foundation for HTTP concerns, `/api/health`, static assets and React Router SSR; authentication, permissions, validation and stock calculations remain future work.
 - Layered backend boundaries: routes and controllers translate HTTP, services own business rules and transactions, repositories own parameterized SQL, and middleware and validators handle cross-cutting checks.
 - MySQL for relational data; public media through a provider and private attachments through authenticated, non-public storage.
 - Environment-based secrets, separate local/staging/production data and same-origin topology preferred where possible.
 
-React Router framework-mode SSR is implemented and verified locally; global SSR remains enabled, with the admin route rendered client-oriented via `clientLoader`. Express integration, deployment topology and physical schema are not final. [ARCHITECTURE.md](docs/ARCHITECTURE.md) is authoritative for topology and trust boundaries.
+React Router framework-mode SSR is implemented and verified locally; global SSR remains enabled, with the admin route rendered client-oriented via `clientLoader`. Express integration is implemented: separate Vite and Express servers in development (Vite proxies `/api`), and one Express process serving API, static assets and SSR in production. Deployment topology and physical schema are not final. [ARCHITECTURE.md](docs/ARCHITECTURE.md) is authoritative for topology and trust boundaries.
 
 ## Repository structure
 
@@ -87,26 +87,34 @@ visco/
 │   │   └── styles/app.css      Tailwind v4 with source(none) + @source "../"
 │   ├── public/favicon.svg      Temporary foundation favicon
 │   └── tests/                  Empty placeholder (.gitkeep)
-├── server/                     Express backend — not implemented (Step 09)
+├── server/                     Independent npm manifest; Express 5 API and SSR host (Step 09)
+│   ├── package.json, package-lock.json
+│   └── src/                    app.js, server.js, config/, routes/, controllers/, middleware/
 ├── database/                   Migrations and seeds — not implemented (Step 10)
 ├── tests/                      E2E/fixtures/support placeholders — Step 11
 └── docs/                       Authoritative project documentation
 ```
 
-The `server/`, `database/` and `tests/` directories still contain their `.gitkeep` placeholders. No migrations, automated test specifications or CI configuration exist.
+The `database/` and `tests/` directories still contain their `.gitkeep` placeholders. `server/src/db/`, `services/`, `repositories/` and `validators/` remain placeholders for future slices. No migrations, automated test specifications or CI configuration exist.
 
-## Local frontend commands
+## Local development and production commands
 
-Run from `client/`. Development and preview are bound to localhost; the admin placeholder must not be exposed publicly.
+Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` and Express at `http://127.0.0.1:3001`. Vite proxies `/api` to Express. The admin placeholder must not be exposed publicly.
 
-| Command | Purpose |
-|---|---|
-| `npm ci` | Reproducible install from the lockfile |
-| `npm run dev` | Development at `http://127.0.0.1:5173` (`--host 127.0.0.1` and `server.host`) |
-| `npm run build` | Client and SSR build into `client/build/` |
-| `npm run preview` | Local production-build preview; set shell `HOST=127.0.0.1` first, otherwise the server listens on all interfaces |
+| Location | Command | Purpose |
+|---|---|---|
+| `client/` | `npm ci` | Reproducible client install from the lockfile |
+| `client/` | `npm run dev` | Vite/React Router dev server on `127.0.0.1:5173` |
+| `client/` | `npm run dev:api` | Express dev server on `127.0.0.1:3001` (run in a second terminal) |
+| `server/` | `npm ci` | Reproducible server install from the lockfile |
+| `server/` | `npm run dev` | Express dev server with restart on file changes |
+| `client/` | `npm run build` | Client and SSR build into `client/build/` |
+| repository root | `$env:NODE_ENV = "production"; $env:PORT = "3020"; node server/src/server.js` | Production-style Express server (PowerShell example; run after the client build) |
+| `client/` | `npm run preview` | Temporary `@react-router/serve` preview, retained as a fallback |
 
-Verification results (dependency tree, audit, builds, SSR, manual hydration/navigation checks and CSS reproducibility) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
+In production mode Express serves `/api`, the built static assets and React Router SSR from one origin; it resolves `client/build/` with absolute paths and does not require `client/` as the working directory. Set `HOST` explicitly if a non-loopback bind is required by a future hosting topology.
+
+Verification results (dependency tree, audit, builds, development proxy, SSR, production smoke tests, browser hydration/navigation checks and graceful shutdown) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
 
 ## Documentation index
 
