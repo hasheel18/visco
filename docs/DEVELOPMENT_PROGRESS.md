@@ -15,7 +15,7 @@ Current milestone: 01 — Foundation.
 7. **Initialize application folder structure** — **Completed** (developer-approved and verified; results recorded below).
 8. **Set up React frontend and SSR** — **Completed**, including Git integration: squash-merged as `33874ea Establish React frontend and SSR foundation (#3)` on `main`.
 9. **Set up Express backend** — **Completed**; squash-merged as `d49fc50 Merge pull request #4 from hasheel18/feat/express-backend-foundation` on `main`.
-10. **Configure MySQL and migrations** — Implementation and mocked/static verification **complete** (Step 10); Git integration pending. No live MySQL execution or integration test.
+10. **Configure MySQL and migrations** — Implementation, mocked/static verification and Git integration **complete** (Step 10; PR #5, merge `1e48f14`). No live MySQL execution or integration test.
 11. **Configure testing and code quality** — Pending. The dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01; installation is deferred until this step and requires developer approval.
 12. **Verify and commit project foundation** — Pending.
 
@@ -167,7 +167,7 @@ Approved scope: independent Express 5 server package, liveness-only `GET /api/he
 
 Detailed commands and results are in [TESTING.md](TESTING.md). Group C development integration and Group D production integration were completed with the documented commands: health and 404 contracts, Vite proxy, public SSR, admin hydration and navigation, immutable static assets and favicon, and safe error responses were verified. Browser hydration, navigation and console cleanliness were checked independently with headless Chrome in both modes; `/` and `/admin` produced no browser console errors. React Router's own production server-console log for unknown non-API paths includes stack frames with absolute file paths; the HTTP response contains no stack trace, path or secret. This framework console logging is an accepted observation, not a blocker, and no source change was made. No commit, push, pull request or deployment was performed.
 
-## Step 10 implementation and verification results (implementation and mocked/static verification complete; Git integration pending)
+## Step 10 implementation and verification results (implementation, mocked/static verification and Git integration complete)
 
 Approved scope: MySQL foundation only — validated DB configuration and secret isolation, lazy `mysql2/promise` pool with graceful shutdown, a custom versioned migration runner with ledger/checksums/advisory lock/DIRTY detection, the 24-table initial business migration, and `node:test` unit coverage. No authentication, business endpoints, repositories, services, inventory, finance workflows, seeds or new dependencies beyond `mysql2`.
 
@@ -182,7 +182,7 @@ Approved scope: MySQL foundation only — validated DB configuration and secret 
 
 Key commands and results: `node --test` on the three Step 10 test files → **47 tests, 47 pass, 0 fail**; static SQL validator → 24 tables / 24 statements / 23 FKs; `node --check` on backend sources and tests → exit 0; `npm ls --depth=0` → `express@5.3.0`, `@react-router/express@8.5.3`, `mysql2@3.26.6`; `npm audit --omit=dev` and `npm audit` → 0 vulnerabilities; loopback health check → 200 liveness JSON and clean shutdown. Final Group E commands, including Gitleaks results and the changed-file count, are recorded below.
 
-Verified limitations: no MySQL server was contacted, no migration was executed, and server version/locking/recovery behavior is covered only by mocks and static inspection. The `node --test tests/unit/` directory form is unsupported on Node v24.11.1; explicit file paths are required. Step 09 Git integration is complete in merge commit `d49fc50`; Step 10 Git integration is still pending and requires separate approval.
+Verified limitations: no MySQL server was contacted, no migration was executed, and server version/locking/recovery behavior is covered only by mocks and static inspection. The `node --test tests/unit/` directory form is unsupported on Node v24.11.1; explicit file paths are required. Step 09 Git integration is complete in merge commit `d49fc50`; Step 10 Git integration was completed through PR #5 (merge `1e48f14`).
 
 ### Group E final verification (2026-12-15) — actual results
 
@@ -200,9 +200,9 @@ Verified limitations: no MySQL server was contacted, no migration was executed, 
 
 Git emitted a benign `LF will be replaced by CRLF` normalization warning for `docs/DATABASE_DESIGN.md`; no content problem was identified. No database was contacted, no migration was run, and no Git write operation was performed during verification.
 
-## Step 11 Group 2 implementation and verification results (implementation and local verification complete; Git integration pending)
+## Step 11 Group 2 implementation and verification results (implementation, local verification and Git integration complete; PR #7 open)
 
-Approved scope: the exact 11 files from the Group 2 inspection — the six exact-pinned test devDependencies and `test`/`test:watch` scripts in `client/package.json`, the updated lockfile, `client/vitest.config.js`, `client/tests/setup.js`, two route test files, and five documentation updates. No application source, backend file, dependency script or architecture was changed; no branch, commit, push or PR was created.
+Approved scope: the exact 11 files from the Group 2 inspection — the six exact-pinned test devDependencies and `test`/`test:watch` scripts in `client/package.json`, the updated lockfile, `client/vitest.config.js`, `client/tests/setup.js`, two route test files, and five documentation updates. No application source, backend file, dependency script or architecture was changed; no branch, commit, push or PR was created during implementation and local verification. Git integration is recorded under "Current task and next step" below.
 
 | Check | Command / context | Actual result |
 |---|---|---|
@@ -222,9 +222,9 @@ Format: ID / priority / impact / proposed resolution / status. No entries record
 
 ## Current task and next step
 
-Current task: Step 11 Group 2 frontend unit/component tests — implementation and local verification **complete**, Git integration **pending**. Step 10 Groups A–E are complete; Step 10 Git integration still requires separate approval. Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4); Group 1 backend tests are merged through PR #6 (`d1f8a23`). No commit, push, pull request or deployment has been performed for Step 10 or Step 11 Group 2. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
+Current task: Step 11 Group 2 frontend unit/component tests — implementation and local verification **complete**, committed as `e0773cb` and pushed; **PR #7 is open targeting `main`** and awaits review and merge. Step 10 Groups A–E and Git integration are complete through PR #5 (`1e48f14`). Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4); Group 1 backend tests are merged through PR #6 (`d1f8a23`). No deployment has been performed. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
 
-Next step on approval: Git integration for Step 10 and Step 11 Group 2, then remaining Step 11 groups (Supertest API integration, browser E2E, ESLint/Prettier, CI). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration; automated secret scanning in CI, CodeQL, Dependabot version updates and mandatory CI gates; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design; full hydration/SSR behaviour beyond the jsdom unit tests. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No Git operation without approval.
+Next step: await review and merge of PR #7 into `main`, then proceed with remaining Step 11 groups (Supertest API integration, browser E2E, ESLint/Prettier, CI). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration; automated secret scanning in CI, CodeQL, Dependabot version updates and mandatory CI gates; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design; full hydration/SSR behaviour beyond the jsdom unit tests. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No further Git operation or PR change without approval.
 
 ## Session handover template
 
