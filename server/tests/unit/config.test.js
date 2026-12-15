@@ -31,7 +31,10 @@ describe("loadConfig", () => {
     assert.equal(config.port, 3001);
     assert.equal(config.serviceName, "visco");
     assert.equal(config.jsonBodyLimit, "100kb");
-    assert.equal(path.resolve(config.clientBuildDirectory), expectedBuildDirectory);
+    assert.equal(
+      path.resolve(config.clientBuildDirectory),
+      expectedBuildDirectory,
+    );
     assert.equal(
       config.clientAssetsDirectory,
       path.join(config.clientBuildDirectory, "client"),

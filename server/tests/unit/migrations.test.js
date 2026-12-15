@@ -16,7 +16,9 @@ import {
   splitStatements,
 } from "../../src/db/migrations.js";
 
-const checksumA = createHash("sha256").update("CREATE TABLE a (id INT);").digest("hex");
+const checksumA = createHash("sha256")
+  .update("CREATE TABLE a (id INT);")
+  .digest("hex");
 const checksumB = createHash("sha256")
   .update("ALTER TABLE a ADD COLUMN b INT;")
   .digest("hex");
@@ -73,13 +75,17 @@ function createConnection(options = {}) {
       return [[{ version }]];
     }
     if (sql.includes("FROM schema_migrations_state")) {
-      return [[{
-        dirty: dirty ? 1 : 0,
-        failed_version: failedVersion,
-        failed_at: null,
-        in_progress_version: inProgressVersion,
-        in_progress_at: inProgressAt,
-      }]];
+      return [
+        [
+          {
+            dirty: dirty ? 1 : 0,
+            failed_version: failedVersion,
+            failed_at: null,
+            in_progress_version: inProgressVersion,
+            in_progress_at: inProgressAt,
+          },
+        ],
+      ];
     }
     if (sql.includes("FROM schema_migrations")) {
       return [appliedRows, []];
@@ -117,10 +123,11 @@ describe("migration file discovery", () => {
       name: "initial",
       direction: "up",
     });
-    assert.deepEqual(
-      parseMigrationFileName("0002_add_specs.down.sql"),
-      { version: "0002", name: "add_specs", direction: "down" },
-    );
+    assert.deepEqual(parseMigrationFileName("0002_add_specs.down.sql"), {
+      version: "0002",
+      name: "add_specs",
+      direction: "down",
+    });
     assert.equal(parseMigrationFileName("README.md"), null);
     assert.equal(parseMigrationFileName("1_initial.up.sql"), null);
   });
@@ -143,17 +150,15 @@ describe("migration file discovery", () => {
 
   it("rejects duplicate, orphaned and conflicting migration files", () => {
     assert.throws(
-      () =>
-        discoverMigrations([
-          "0001_a.up.sql",
-          "0001_b.up.sql",
-        ]),
+      () => discoverMigrations(["0001_a.up.sql", "0001_b.up.sql"]),
       MigrationError,
     );
-    assert.throws(() => discoverMigrations(["0001_a.down.sql"]), MigrationError);
     assert.throws(
-      () =>
-        discoverMigrations(["0001_a.up.sql", "0001_a.up.sql"]),
+      () => discoverMigrations(["0001_a.down.sql"]),
+      MigrationError,
+    );
+    assert.throws(
+      () => discoverMigrations(["0001_a.up.sql", "0001_a.up.sql"]),
       MigrationError,
     );
   });
@@ -170,7 +175,8 @@ describe("migration file discovery", () => {
 
     const migrations = await loadMigrations({
       directory,
-      readDirectory: async () => Object.keys(files).map((filePath) => path.basename(filePath)),
+      readDirectory: async () =>
+        Object.keys(files).map((filePath) => path.basename(filePath)),
       readFileText: async (filePath) => files[filePath],
     });
 
@@ -222,7 +228,10 @@ describe("server version validation", () => {
       code: "UNSUPPORTED_VERSION",
       message: /MySQL 8.0.16 or newer is required; server reported 5\.7\.44/,
     });
-    assert.equal(calls.some((call) => call.sql.startsWith("CREATE TABLE")), false);
+    assert.equal(
+      calls.some((call) => call.sql.startsWith("CREATE TABLE")),
+      false,
+    );
     assert.equal(calls.at(-1).sql, "RELEASE_CONNECTION");
   });
 });
@@ -233,8 +242,14 @@ describe("advisory locking", () => {
 
     await runnerFor(connection).up();
 
-    assert.equal(calls.some((call) => call.sql.includes("GET_LOCK")), true);
-    assert.equal(calls.some((call) => call.sql.includes("RELEASE_LOCK")), true);
+    assert.equal(
+      calls.some((call) => call.sql.includes("GET_LOCK")),
+      true,
+    );
+    assert.equal(
+      calls.some((call) => call.sql.includes("RELEASE_LOCK")),
+      true,
+    );
     assert.equal(calls.at(-1).sql, "RELEASE_CONNECTION");
   });
 
@@ -244,7 +259,10 @@ describe("advisory locking", () => {
     await assert.rejects(() => runnerFor(connection).up(), {
       code: "LOCK_UNAVAILABLE",
     });
-    assert.equal(calls.some((call) => call.sql.includes("RELEASE_LOCK")), false);
+    assert.equal(
+      calls.some((call) => call.sql.includes("RELEASE_LOCK")),
+      false,
+    );
     assert.equal(calls.at(-1).sql, "RELEASE_CONNECTION");
   });
 });
@@ -266,11 +284,20 @@ describe("migration status", () => {
 
     assert.equal(result.serverVersion, "8.0.36");
     assert.equal(result.dirty, false);
-    assert.deepEqual(result.applied.map((item) => item.version), ["0001"]);
-    assert.deepEqual(result.pending.map((item) => item.version), ["0002"]);
+    assert.deepEqual(
+      result.applied.map((item) => item.version),
+      ["0001"],
+    );
+    assert.deepEqual(
+      result.pending.map((item) => item.version),
+      ["0002"],
+    );
     assert.deepEqual(result.checksumMismatches, []);
     assert.deepEqual(result.missingMigrationFiles, []);
-    assert.equal(calls.some((call) => call.sql === "CREATE TABLE a (id INT)"), false);
+    assert.equal(
+      calls.some((call) => call.sql === "CREATE TABLE a (id INT)"),
+      false,
+    );
     assert.equal(calls.at(-1).sql, "RELEASE_CONNECTION");
   });
 
@@ -293,7 +320,10 @@ describe("migration up", () => {
 
     const result = await runnerFor(connection).up();
 
-    assert.deepEqual(result.applied.map((item) => item.version), ["0001", "0002"]);
+    assert.deepEqual(
+      result.applied.map((item) => item.version),
+      ["0001", "0002"],
+    );
     assert.equal(result.skipped, 0);
     assert.equal(result.dirty, false);
 
@@ -307,13 +337,21 @@ describe("migration up", () => {
       checksumA,
       "2026-12-14 12:00:00.000",
     ]);
-    assert.equal(calls.some((call) => call.sql === "DROP TABLE a;"), false);
+    assert.equal(
+      calls.some((call) => call.sql === "DROP TABLE a;"),
+      false,
+    );
   });
 
   it("is idempotent when every migration is already applied", async () => {
     const { calls, connection } = createConnection({
       appliedRows: [
-        { version: "0001", name: "initial", checksum: checksumA, appliedAt: "x" },
+        {
+          version: "0001",
+          name: "initial",
+          checksum: checksumA,
+          appliedAt: "x",
+        },
         { version: "0002", name: "more", checksum: checksumB, appliedAt: "x" },
       ],
     });
@@ -322,12 +360,16 @@ describe("migration up", () => {
 
     assert.deepEqual(result.applied, []);
     assert.equal(result.skipped, 2);
-    assert.equal(calls.some((call) => call.sql === "CREATE TABLE a (id INT)"), false);
+    assert.equal(
+      calls.some((call) => call.sql === "CREATE TABLE a (id INT)"),
+      false,
+    );
   });
 
   it("marks the database DIRTY when a statement fails and does not record the ledger", async () => {
     const { calls, connection } = createConnection({
-      failOnSql: (sql) => (sql === "CREATE TABLE a (id INT)" ? new Error("boom") : null),
+      failOnSql: (sql) =>
+        sql === "CREATE TABLE a (id INT)" ? new Error("boom") : null,
     });
 
     await assert.rejects(() => runnerFor(connection).up(), {
@@ -339,7 +381,9 @@ describe("migration up", () => {
       true,
     );
     assert.equal(
-      calls.some((call) => call.sql.includes("INSERT INTO schema_migrations\n")),
+      calls.some((call) =>
+        call.sql.includes("INSERT INTO schema_migrations\n"),
+      ),
       false,
     );
     assert.equal(calls.at(-1).sql, "RELEASE_CONNECTION");
@@ -354,7 +398,10 @@ describe("migration up", () => {
     await assert.rejects(() => runnerFor(connection).up(), {
       code: "DIRTY_DATABASE",
     });
-    assert.equal(calls.some((call) => call.sql === "CREATE TABLE a (id INT)"), false);
+    assert.equal(
+      calls.some((call) => call.sql === "CREATE TABLE a (id INT)"),
+      false,
+    );
   });
 
   it("detects partial DDL applied without a ledger record", async () => {
@@ -367,7 +414,10 @@ describe("migration up", () => {
       calls.some((call) => call.sql.includes("UPDATE schema_migrations_state")),
       true,
     );
-    assert.equal(calls.some((call) => call.sql === "CREATE TABLE a (id INT)"), false);
+    assert.equal(
+      calls.some((call) => call.sql === "CREATE TABLE a (id INT)"),
+      false,
+    );
   });
 
   it("refuses a checksum mismatch before executing any migration", async () => {
@@ -385,7 +435,10 @@ describe("migration up", () => {
     await assert.rejects(() => runnerFor(connection).up(), {
       code: "CHECKSUM_MISMATCH",
     });
-    assert.equal(calls.some((call) => call.sql === "ALTER TABLE a ADD COLUMN b INT"), false);
+    assert.equal(
+      calls.some((call) => call.sql === "ALTER TABLE a ADD COLUMN b INT"),
+      false,
+    );
   });
 
   it("refuses applied migrations whose files are missing", async () => {
@@ -398,7 +451,10 @@ describe("migration up", () => {
     await assert.rejects(() => runnerFor(connection).up(), {
       code: "MISSING_MIGRATION_FILE",
     });
-    assert.equal(calls.some((call) => call.sql === "CREATE TABLE a (id INT)"), false);
+    assert.equal(
+      calls.some((call) => call.sql === "CREATE TABLE a (id INT)"),
+      false,
+    );
   });
 
   it("never executes a down migration automatically", async () => {
@@ -406,7 +462,10 @@ describe("migration up", () => {
 
     await runnerFor(connection).up();
 
-    assert.equal(calls.some((call) => String(call.sql).includes("DROP TABLE")), false);
+    assert.equal(
+      calls.some((call) => String(call.sql).includes("DROP TABLE")),
+      false,
+    );
   });
 
   it("persists the in-progress marker before any migration statement executes", async () => {
@@ -463,9 +522,18 @@ describe("migration up", () => {
     await assert.rejects(() => runnerFor(connection).up(), {
       code: "MIGRATION_FAILED",
     });
-    assert.equal(calls.some((call) => call.sql.includes("in_progress_version = ?")), true);
-    assert.equal(calls.some((call) => call.sql.includes("in_progress_version = NULL")), false);
-    assert.equal(calls.some((call) => call.sql.includes("SET dirty = 1")), true);
+    assert.equal(
+      calls.some((call) => call.sql.includes("in_progress_version = ?")),
+      true,
+    );
+    assert.equal(
+      calls.some((call) => call.sql.includes("in_progress_version = NULL")),
+      false,
+    );
+    assert.equal(
+      calls.some((call) => call.sql.includes("SET dirty = 1")),
+      true,
+    );
     assert.equal(calls.at(-1).sql, "RELEASE_CONNECTION");
   });
 
@@ -479,8 +547,14 @@ describe("migration up", () => {
       code: "INTERRUPTED_MIGRATION",
       message: /marked DIRTY/,
     });
-    assert.equal(calls.some((call) => call.sql.includes("SET dirty = 1")), true);
-    assert.equal(calls.some((call) => call.sql === "CREATE TABLE a (id INT)"), false);
+    assert.equal(
+      calls.some((call) => call.sql.includes("SET dirty = 1")),
+      true,
+    );
+    assert.equal(
+      calls.some((call) => call.sql === "CREATE TABLE a (id INT)"),
+      false,
+    );
     assert.equal(calls.at(-1).sql, "RELEASE_CONNECTION");
   });
 
@@ -511,7 +585,10 @@ describe("runner construction", () => {
           migrationUser: "migration_user",
           migrationPassword: null,
         }),
-      { code: "MISSING_MIGRATION_CREDENTIALS", message: /DB_MIGRATION_PASSWORD/ },
+      {
+        code: "MISSING_MIGRATION_CREDENTIALS",
+        message: /DB_MIGRATION_PASSWORD/,
+      },
     );
   });
 });

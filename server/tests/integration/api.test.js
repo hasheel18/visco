@@ -72,7 +72,10 @@ describe("API integration", () => {
 
       assert.equal(response.status, 413);
       assert.deepEqual(await response.json(), {
-        error: { code: "PAYLOAD_TOO_LARGE", message: "Request body is too large." },
+        error: {
+          code: "PAYLOAD_TOO_LARGE",
+          message: "Request body is too large.",
+        },
       });
     });
   });

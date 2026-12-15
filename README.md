@@ -2,7 +2,7 @@
 
 Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 — Foundation. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2; backend API tests, browser E2E and CI remain deferred to later Step 11 groups. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
+> **Status:** Milestone 01 — Foundation. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; Supertest API tests, browser E2E and CI remain deferred to later Step 11 groups. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -53,6 +53,7 @@ All admin capabilities are planned requirements; the current `/admin` route is a
 | React Hook Form, Zod, Nodemailer | Proposed forms, validation and SMTP | Proposed; not adopted |
 | express-session, Argon2id, otplib, qrcode, Helmet | Proposed authentication/security libraries | Proposed; not adopted |
 | Vitest 5.1.2, React Testing Library 16.3.3, jsdom 29.1.1 | Frontend unit/component tests | Implemented in Step 11 Group 2 (6 tests passing) |
+| ESLint 9.39.5, Prettier 3.10.3 | Root-only lint and format gates | Implemented in Step 11 Group 3; client/server manifests unchanged |
 | Supertest, Playwright | Proposed API integration and browser E2E | Deferred to later Step 11 groups |
 | Pino, Sentry, UptimeRobot | Proposed logging, errors and uptime monitoring | Proposed; not adopted |
 
@@ -75,6 +76,9 @@ React Router framework-mode SSR is implemented and verified locally; global SSR 
 ```text
 visco/
 ├── AGENTS.md, LICENSE, README.md, .gitignore, opencode.json
+├── package.json, package-lock.json   Root-only lint/format tooling (no workspaces)
+├── eslint.config.js            Flat ESLint config (client JS/JSX, server Node.js)
+├── .prettierrc.json, .prettierignore  Formatting rules and exclusions
 ├── client/                     Independent npm manifest (no workspaces)
 │   ├── package.json            private, type: module, exact pinned versions
 │   ├── package-lock.json       Reproducible install
@@ -106,6 +110,9 @@ Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` 
 
 | Location | Command | Purpose |
 |---|---|---|
+| repository root | `npm ci` | Reproducible install of root lint/format tooling |
+| repository root | `npm run lint` / `npm run lint:fix` | ESLint check/fix across `client/` and `server/` |
+| repository root | `npm run format:check` / `npm run format` | Prettier check/write for JS/JSX/JSON only |
 | `client/` | `npm ci` | Reproducible client install from the lockfile |
 | `client/` | `npm run dev` | Vite/React Router dev server on `127.0.0.1:5173` |
 | `client/` | `npm run dev:api` | Express dev server on `127.0.0.1:3001` (run in a second terminal) |
@@ -122,7 +129,7 @@ Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` 
 
 In production mode Express serves `/api`, the built static assets and React Router SSR from one origin; it resolves `client/build/` with absolute paths and does not require `client/` as the working directory. Set `HOST` explicitly if a non-loopback bind is required by a future hosting topology.
 
-Verification results (dependency tree, audit, builds, development proxy, SSR, production smoke tests, browser hydration/navigation checks, graceful shutdown and the Step 11 Group 2 frontend test suite) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
+Verification results (dependency tree, audit, builds, development proxy, SSR, production smoke tests, browser hydration/navigation checks, graceful shutdown, the Step 11 Group 2 frontend test suite and the Group 3 lint/format gates) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
 
 ## Documentation index
 
@@ -146,7 +153,7 @@ Verification results (dependency tree, audit, builds, development proxy, SSR, pr
 - Read [AGENTS.md](AGENTS.md) before any work. Plans require explicit approval before edits.
 - No dependency installation, schema change, Git operation or deployment without explicit developer approval.
 - Work proceeds in small, reviewable vertical slices with developer self-review and explicit approval; this is not independent peer review.
-- Staged secret scanning is a mandatory manual gate until automated CI integration; automated tests, ESLint/Prettier and quality gates are deferred to Step 11.
+- Staged secret scanning is a mandatory manual gate until automated CI integration; Supertest/E2E tests and CI gates are deferred to later Step 11 groups, while root-level lint and format gates are available now.
 - AI assistance uses free-only models with human supervision; AI-generated reviews are advisory only.
 - Never commit secrets, production data, backups or private receipts. The admin placeholder is unauthenticated; client rendering and `noindex` are not security controls.
 

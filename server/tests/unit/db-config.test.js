@@ -66,25 +66,22 @@ describe("loadDbConfig", () => {
 
   it("rejects an invalid database name", () => {
     assert.throws(() => loadDbConfig(baseEnv({ DB_NAME: "visco dev" })), {
-      message: /DB_NAME may contain only letters, digits, underscores and dollar signs/,
+      message:
+        /DB_NAME may contain only letters, digits, underscores and dollar signs/,
     });
   });
 
   it("requires a password in production", () => {
     assert.throws(
-      () =>
-        loadDbConfig(
-          baseEnv({ NODE_ENV: "production", DB_PASSWORD: "" }),
-        ),
+      () => loadDbConfig(baseEnv({ NODE_ENV: "production", DB_PASSWORD: "" })),
       { message: /DB_PASSWORD is required in production/ },
     );
   });
 
   it("requires a _test database name when NODE_ENV is test", () => {
-    assert.throws(
-      () => loadDbConfig(baseEnv({ NODE_ENV: "test" })),
-      { message: /DB_NAME must end with _test when NODE_ENV is test/ },
-    );
+    assert.throws(() => loadDbConfig(baseEnv({ NODE_ENV: "test" })), {
+      message: /DB_NAME must end with _test when NODE_ENV is test/,
+    });
 
     const config = loadDbConfig(
       baseEnv({ NODE_ENV: "test", DB_NAME: "visco_test" }),

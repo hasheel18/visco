@@ -14,7 +14,10 @@ const config = Object.freeze({
   ssl: false,
 });
 
-function createMockPool({ queryResult = [[{ ok: 1 }], []], queryError = null } = {}) {
+function createMockPool({
+  queryResult = [[{ ok: 1 }], []],
+  queryError = null,
+} = {}) {
   const calls = { query: [], end: 0 };
 
   return {

@@ -1,0 +1,20 @@
+{
+  "name": "visco-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint client server",
+    "lint:fix": "eslint client server --fix",
+    "format": "prettier --write \"client/app/**/*.{js,jsx}\" \"client/tests/**/*.{js,jsx}\" \"client/*.js\" \"client/package.json\" \"server/src/**/*.js\" \"server/tests/**/*.js\" \"server/package.json\" \"eslint.config.js\" \"package.json\"",
+    "format:check": "prettier --check \"client/app/**/*.{js,jsx}\" \"client/tests/**/*.{js,jsx}\" \"client/*.js\" \"client/package.json\" \"server/src/**/*.js\" \"server/tests/**/*.js\" \"server/package.json\" \"eslint.config.js\" \"package.json\""
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.3"
+  }
+}
