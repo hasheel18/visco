@@ -19,6 +19,21 @@ The client uses an independent npm manifest (`client/package.json` plus `client/
 
 Development environment used for installation and verification: Windows, Node.js v24.11.1, npm v11.6.2. `npm ls --depth=0` confirmed exactly these ten direct dependencies at the pinned versions; `npm audit` found 0 vulnerabilities. Optional peers declared via `peerDependenciesMeta` (TypeScript, Wrangler, React type definitions, RSC packages, `fsevents`, platform binaries and optional Vite tooling) were **not** installed, preserving a JavaScript-only application with no TypeScript compiler.
 
+## Frontend unit/component testing (Step 11 Group 2)
+
+A dedicated `client/vitest.config.js` uses Vitest 5.1.2 with jsdom, React Testing Library and a separate setup file for jest-dom matchers. The six new development dependencies are exact-pinned in `client/package.json` and locked in `client/package-lock.json`; no existing dependency or script was changed, and no production dependency was added. `npm ls --depth=0` confirmed exactly 16 direct client dependencies (the original ten plus those below), all at pinned versions; `npm audit` found 0 vulnerabilities.
+
+| Package | Version | Classification | Responsibility |
+|---|---|---|---|
+| `vitest` | 5.1.2 | development | Frontend unit/component test runner; peers include Vite `^6.4.0 \|\| ^7.0.0 \|\| ^8.0.0` and `jsdom: "*"` |
+| `jsdom` | 29.1.1 | development | DOM environment for React component tests; newest line compatible with the installed Node 24.11.1 |
+| `@testing-library/react` | 16.3.3 | development | Render React components and query observable UI; peers React/React DOM `^18 \|\| ^19` |
+| `@testing-library/dom` | 10.4.2 | development | Shared peer of React Testing Library, jest-dom and user-event, pinned explicitly |
+| `@testing-library/jest-dom` | 8.0.0 | development | DOM matchers via its `./vitest` setup entry; peer `vitest >=5 <6` |
+| `@testing-library/user-event` | 14.6.15 | development | Realistic user interactions in component tests |
+
+`jsdom@30`/`31` declare `^22.22.2 || ^24.15.0 || >=26.0.0` and are **not** compatible with Node 24.11.1; the pinned 29.1.1 line declares `^20.19.0 || ^22.13.0 || >=24.0.0`. React Router 8.5.3 exports `createRoutesStub` for framework-mode route tests, so no extra React plugin is required: the dedicated config sets only `oxc: { jsx: { runtime: "automatic", development: true } }`, matching React Router's own Vite 8 JSX configuration. Supertest, Playwright, coverage tooling, ESLint and Prettier remain deferred to later Step 11 groups.
+
 ## Implemented backend foundation (Step 09)
 
 The server has an independent npm manifest (`server/package.json` + `server/package-lock.json`); there are **no npm workspaces**. Direct dependencies are pinned exactly and installed from the npm registry:
@@ -57,9 +72,10 @@ The server package now exposes `migrate:status` and `migrate:up` scripts. Connec
 | Multer + Cloudinary SDK | Proposed controlled upload integration |
 | express-session, MySQL session store, Argon2id, otplib, qrcode, Helmet | Proposed authentication/security libraries |
 | Nodemailer | Proposed SMTP integration |
-| Vitest, React Testing Library, Supertest, Playwright | Proposed test stack; setup deferred to Step 11 |
+| Vitest 5.1.2, React Testing Library 16.3.3, jsdom 29.1.1 | Frontend unit/component test stack adopted in Step 11 Group 2 |
+| Supertest, Playwright | Proposed; API integration and browser E2E deferred to later Step 11 groups |
 | Pino, Sentry, UptimeRobot | Proposed logging, errors and uptime monitoring |
 
 Visco content is Proprietary — All Rights Reserved, subject to applicable legal rights and GitHub's terms; third-party dependencies retain their respective licenses. Verify compatibility, maintenance status, licenses, commercial usage and costs before adoption. Frontend and backend versions above are adopted; Docker, hosting, private receipt storage, backup storage and SMTP provider remain open. ESLint and Prettier installation is deferred to the dedicated code quality setup stage in Milestone 01 (Step 11) and requires developer approval. No new dependency without approval.
 
-Local verification commands and their actual results are recorded in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md). A built-in `node:test` unit suite exists for Step 10 database foundation code; Vitest, React Testing Library, Supertest, Playwright, ESLint/Prettier and CI/CD remain deferred to Step 11.
+Local verification commands and their actual results are recorded in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md). A built-in `node:test` unit suite exists for Step 10 database foundation code, and the Vitest/React Testing Library/jsdom frontend suite was added in Step 11 Group 2. Supertest, Playwright, ESLint/Prettier and CI/CD remain deferred to later Step 11 groups.
