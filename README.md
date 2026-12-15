@@ -2,7 +2,7 @@
 
 Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 — Foundation. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server and framework-based automated tests and CI are deferred to Step 11. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
+> **Status:** Milestone 01 — Foundation. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2; backend API tests, browser E2E and CI remain deferred to later Step 11 groups. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -52,7 +52,8 @@ All admin capabilities are planned requirements; the current `/admin` route is a
 | Cloudinary, Motion, Lucide React, Recharts | Proposed media, animation, icons and charts | Proposed; not adopted |
 | React Hook Form, Zod, Nodemailer | Proposed forms, validation and SMTP | Proposed; not adopted |
 | express-session, Argon2id, otplib, qrcode, Helmet | Proposed authentication/security libraries | Proposed; not adopted |
-| Vitest, React Testing Library, Supertest, Playwright | Proposed test stack | Setup deferred to Step 11 |
+| Vitest 5.1.2, React Testing Library 16.3.3, jsdom 29.1.1 | Frontend unit/component tests | Implemented in Step 11 Group 2 (6 tests passing) |
+| Supertest, Playwright | Proposed API integration and browser E2E | Deferred to later Step 11 groups |
 | Pino, Sentry, UptimeRobot | Proposed logging, errors and uptime monitoring | Proposed; not adopted |
 
 Exact installed client and server versions, their responsibilities and packaging strategy are recorded in [TECH_STACK.md](docs/TECH_STACK.md). Docker, hosting and external providers remain open.
@@ -78,6 +79,7 @@ visco/
 │   ├── package.json            private, type: module, exact pinned versions
 │   ├── package-lock.json       Reproducible install
 │   ├── vite.config.js          React Router + Tailwind plugins; localhost server
+│   ├── vitest.config.js        Dedicated jsdom test config (OXC automatic JSX)
 │   ├── app/
 │   │   ├── root.jsx            HTML document shell and stylesheet import
 │   │   ├── routes.js           Configuration-based route table
@@ -86,7 +88,7 @@ visco/
 │   │   ├── components/, lib/   Empty placeholders (.gitkeep)
 │   │   └── styles/app.css      Tailwind v4 with source(none) + @source "../"
 │   ├── public/favicon.svg      Temporary foundation favicon
-│   └── tests/                  Empty placeholder (.gitkeep)
+│   └── tests/                  setup.js and routes/ Vitest component tests
 ├── server/                     Independent npm manifest; Express 5 API, SSR host and DB foundation (Steps 09–10)
 │   ├── package.json, package-lock.json
 │   ├── .env.example            Placeholders only; runtime DML and migration DDL credentials
@@ -96,7 +98,7 @@ visco/
 └── docs/                       Authoritative project documentation
 ```
 
-The `tests/` directory still contains its `.gitkeep` placeholders. `database/migrations/` contains the initial 24-table business migration; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `services`, `repositories` and `validators/` remain placeholders. A `node:test` unit suite exists for Step 10 database code; the framework-based automated test suite and CI remain deferred to Step 11.
+The root `tests/` directory still contains its `.gitkeep` placeholders; `client/tests/` now holds the frontend unit/component suite. `database/migrations/` contains the initial 24-table business migration; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `services`, `repositories` and `validators/` remain placeholders. A `node:test` unit suite exists for Step 10 database code and a Vitest suite for the frontend; API integration tests, browser E2E and CI remain deferred to later Step 11 groups.
 
 ## Local development and production commands
 
@@ -112,13 +114,15 @@ Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` 
 | `server/` | copy `.env.example` to `.env` and set local values | Supply DB settings; real credentials must never be committed |
 | `server/` | `npm run migrate:status` | Report server version, DIRTY state and applied/pending migrations |
 | `server/` | `npm run migrate:up` | Apply pending migrations with the separate DDL-capable account |
+| `client/` | `npm test` | Run the frontend Vitest unit/component suite once |
+| `client/` | `npm run test:watch` | Run frontend tests in watch mode |
 | `client/` | `npm run build` | Client and SSR build into `client/build/` |
 | repository root | `$env:NODE_ENV = "production"; $env:PORT = "3020"; node server/src/server.js` | Production-style Express server (PowerShell example; run after the client build) |
 | `client/` | `npm run preview` | Temporary `@react-router/serve` preview, retained as a fallback |
 
 In production mode Express serves `/api`, the built static assets and React Router SSR from one origin; it resolves `client/build/` with absolute paths and does not require `client/` as the working directory. Set `HOST` explicitly if a non-loopback bind is required by a future hosting topology.
 
-Verification results (dependency tree, audit, builds, development proxy, SSR, production smoke tests, browser hydration/navigation checks and graceful shutdown) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
+Verification results (dependency tree, audit, builds, development proxy, SSR, production smoke tests, browser hydration/navigation checks, graceful shutdown and the Step 11 Group 2 frontend test suite) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
 
 ## Documentation index
 

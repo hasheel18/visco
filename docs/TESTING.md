@@ -73,3 +73,21 @@ The suite uses Node's built-in `node:test` and `node:assert` — no test framewo
 | Secret scanning | `gitleaks git --redact --verbose --log-opts="--all" .` and `gitleaks dir --redact --verbose .` from repository root | History: 5 commits / ~302.05 KB / 209 ms, no leaks found; working tree: ~609.45 KB / 307 ms, no leaks found |
 
 Not verified: the DDL was never applied to a MySQL server; server version validation, advisory locking, DIRTY recovery and generated-column uniqueness are covered by mocks and static inspection only. An isolated synthetic `*_test` database and explicit approval would be required for integration verification. The critical-scenario catalogue at the top of this document remains to be automated in Step 11.
+
+## Step 11 Group 2 — frontend unit/component tests (completed)
+
+Approved scope: a dedicated `client/vitest.config.js` (Vitest 5.1.2, jsdom 29.1.1, jest-dom setup, OXC automatic JSX runtime), `test` and `test:watch` scripts, and three tests each for the public home and admin dashboard routes. No application source, backend files, architecture, Playwright, coverage tooling, ESLint or Prettier changes. All fixtures are synthetic.
+
+| Check | Command / context | Actual result |
+|---|---|---|
+| Install | `npm install` in `client/` (lockfile update) | Added 74 packages, audited 254 packages, `found 0 vulnerabilities` |
+| Reproducible install | `npm ci` in `client/` | Added 247 packages, audited 254 packages, `found 0 vulnerabilities` |
+| Unit/component suite | `npm test` in `client/` → `vitest run` | **2 test files passed, 6 tests passed, 0 failed** (Vitest 5.1.2, 1.86 s) |
+| Production build | `npm run build` in `client/` | Client 108 modules and SSR 10 modules built successfully; CSS 8.15 kB; client and SSR outputs regenerated |
+| Dependency audit | `npm audit` in `client/` | `found 0 vulnerabilities`; no fixes applied |
+| Dependency tree | `npm ls --depth=0` in `client/` | Exactly 16 direct dependencies at pinned versions (10 original plus 6 test tools) |
+| Whitespace | `git diff --check` from repository root | Exit 0, no output |
+
+Test coverage: public home renders loader-driven verification data, navigation links and the skip link; clicking the admin link navigates to the admin placeholder; the real `loader()` and `meta()` contracts are asserted directly. Admin dashboard renders the verification status, development warning and back link; the real `clientLoader()` and `meta()` contracts are asserted directly; `HydrateFallback` renders its fallback marker.
+
+Limitations: React Router's `createRoutesStub` does **not** execute a stub route's `clientLoader` (verified in its installed source), so admin route rendering receives equivalent synthetic data through a stub loader while the real `clientLoader()` is unit-tested separately. Full hydration timing (`clientLoader.hydrate` and `HydrateFallback` transition) and real SSR are not exercised by jsdom tests. Route rendering with loaders initialises asynchronously, so queries use `findBy*` to await the router and avoid `act(...)` warnings. No reusable components exist yet beyond the two layouts, which are covered through the route tests. These tests do not replace the critical-scenario catalogue above, API integration tests or browser E2E.

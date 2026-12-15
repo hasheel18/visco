@@ -1,6 +1,6 @@
 # Development progress
 
-Status: planning complete; React/React Router/Tailwind frontend foundation, Express 5 backend foundation and the MySQL database foundation are implemented and verified locally with mocked/static checks. Database DDL was not executed against a MySQL server; framework-based automated tests and CI remain deferred to Step 11. This document does not claim production readiness.
+Status: planning complete; React/React Router/Tailwind frontend foundation, Express 5 backend foundation and the MySQL database foundation are implemented and verified locally with mocked/static checks. Database DDL was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2; API integration tests, browser E2E and CI remain deferred to later Step 11 groups. This document does not claim production readiness.
 
 Current milestone: 01 — Foundation.
 
@@ -200,15 +200,31 @@ Verified limitations: no MySQL server was contacted, no migration was executed, 
 
 Git emitted a benign `LF will be replaced by CRLF` normalization warning for `docs/DATABASE_DESIGN.md`; no content problem was identified. No database was contacted, no migration was run, and no Git write operation was performed during verification.
 
+## Step 11 Group 2 implementation and verification results (implementation and local verification complete; Git integration pending)
+
+Approved scope: the exact 11 files from the Group 2 inspection — the six exact-pinned test devDependencies and `test`/`test:watch` scripts in `client/package.json`, the updated lockfile, `client/vitest.config.js`, `client/tests/setup.js`, two route test files, and five documentation updates. No application source, backend file, dependency script or architecture was changed; no branch, commit, push or PR was created.
+
+| Check | Command / context | Actual result |
+|---|---|---|
+| Lockfile and install | `npm install` in `client/` | Added 74 packages, audited 254; `found 0 vulnerabilities` |
+| Reproducible install | `npm ci` in `client/` | Added 247 packages, audited 254; `found 0 vulnerabilities` |
+| Frontend suite | `npm test` in `client/` | **6 tests passed, 0 failed** across 2 files (Vitest 5.1.2, 1.86 s) |
+| Build | `npm run build` in `client/` | Client 108 modules and SSR 10 modules built successfully; 8.15 kB CSS; outputs regenerated |
+| Audit | `npm audit` in `client/` | `found 0 vulnerabilities`; no fixes applied |
+| Direct dependencies | `npm ls --depth=0` in `client/` | 16 exact-pinned direct dependencies: the original 10 plus `vitest@5.1.2`, `jsdom@29.1.1`, `@testing-library/react@16.3.3`, `@testing-library/dom@10.4.2`, `@testing-library/jest-dom@8.0.0`, `@testing-library/user-event@14.6.15` |
+| Whitespace | `git diff --check` from repository root | Exit 0, no output |
+
+Findings and deviations from the initial draft: `createRoutesStub` initialises asynchronously when the stub routes have loaders, so all rendering assertions use `findBy*` queries; this removed the transient `act(...)` warnings and the initial-hydration fallback warning. No test content or scope was changed beyond that adjustment. React Router's `createRoutesStub` ignores `clientLoader`, so admin rendering uses equivalent synthetic loader data while the real `clientLoader()` is asserted directly. Full hydration, SSR, API integration and browser E2E remain untested here. Node 24.11.1 restricts jsdom to the 29.x line; 30/31 require Node >=24.15.
+
 ## Technical debt log
 
 Format: ID / priority / impact / proposed resolution / status. No entries recorded yet. Record debt here as it is identified and fix it in small slices; see [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md#13-dependencies-and-technical-debt).
 
 ## Current task and next step
 
-Current task: Step 10 Group E documentation and final verification, **in progress**. Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4). Step 10 Groups A–D are implemented and reviewed; documentation updates are being applied. No commit, push, pull request or deployment has been performed for Step 10. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
+Current task: Step 11 Group 2 frontend unit/component tests — implementation and local verification **complete**, Git integration **pending**. Step 10 Groups A–E are complete; Step 10 Git integration still requires separate approval. Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4); Group 1 backend tests are merged through PR #6 (`d1f8a23`). No commit, push, pull request or deployment has been performed for Step 10 or Step 11 Group 2. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
 
-Next step on approval: final Group E verification and Git integration for Step 10, then Step 11 (testing and code quality). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration at Step 11; automated secret scanning in CI, Vitest/RTL/Supertest/Playwright, ESLint/Prettier, CodeQL, Dependabot version updates and mandatory CI gates at Step 11; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No installation, schema change or Git operation without approval.
+Next step on approval: Git integration for Step 10 and Step 11 Group 2, then remaining Step 11 groups (Supertest API integration, browser E2E, ESLint/Prettier, CI). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration; automated secret scanning in CI, CodeQL, Dependabot version updates and mandatory CI gates; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design; full hydration/SSR behaviour beyond the jsdom unit tests. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No Git operation without approval.
 
 ## Session handover template
 
