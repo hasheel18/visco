@@ -56,7 +56,12 @@ describe("errorHandler", () => {
   it("maps malformed JSON to 400 INVALID_JSON", () => {
     const response = createResponse();
 
-    errorHandler({ type: "entity.parse.failed" }, createRequest(), response, () => {});
+    errorHandler(
+      { type: "entity.parse.failed" },
+      createRequest(),
+      response,
+      () => {},
+    );
 
     assert.equal(response.statusCode, 400);
     assert.deepEqual(response.payload, {
@@ -67,11 +72,19 @@ describe("errorHandler", () => {
   it("maps oversized bodies to 413 PAYLOAD_TOO_LARGE", () => {
     const response = createResponse();
 
-    errorHandler({ type: "entity.too.large" }, createRequest(), response, () => {});
+    errorHandler(
+      { type: "entity.too.large" },
+      createRequest(),
+      response,
+      () => {},
+    );
 
     assert.equal(response.statusCode, 413);
     assert.deepEqual(response.payload, {
-      error: { code: "PAYLOAD_TOO_LARGE", message: "Request body is too large." },
+      error: {
+        code: "PAYLOAD_TOO_LARGE",
+        message: "Request body is too large.",
+      },
     });
   });
 
@@ -91,7 +104,10 @@ describe("errorHandler", () => {
 
     assert.equal(response.statusCode, 422);
     assert.deepEqual(response.payload, {
-      error: { code: "BAD_REQUEST", message: "Request could not be processed." },
+      error: {
+        code: "BAD_REQUEST",
+        message: "Request could not be processed.",
+      },
     });
   });
 
@@ -108,7 +124,10 @@ describe("errorHandler", () => {
 
     assert.equal(response.statusCode, 500);
     assert.deepEqual(response.payload, {
-      error: { code: "INTERNAL_ERROR", message: "An unexpected error occurred." },
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "An unexpected error occurred.",
+      },
     });
     assert.equal(JSON.stringify(response.payload).includes(secret), false);
   });
@@ -116,7 +135,12 @@ describe("errorHandler", () => {
   it("falls back to 500 for invalid status values", () => {
     const response = createResponse();
 
-    errorHandler({ statusCode: "not-a-status" }, createRequest(), response, () => {});
+    errorHandler(
+      { statusCode: "not-a-status" },
+      createRequest(),
+      response,
+      () => {},
+    );
 
     assert.equal(response.statusCode, 500);
     assert.equal(response.payload.error.code, "INTERNAL_ERROR");
@@ -127,7 +151,9 @@ describe("errorHandler", () => {
     const error = new Error("late failure");
     const calls = [];
 
-    errorHandler(error, createRequest(), response, (value) => calls.push(value));
+    errorHandler(error, createRequest(), response, (value) =>
+      calls.push(value),
+    );
 
     assert.deepEqual(calls, [error]);
     assert.equal(response.payload, null);

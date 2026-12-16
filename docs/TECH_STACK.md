@@ -32,7 +32,22 @@ A dedicated `client/vitest.config.js` uses Vitest 5.1.2 with jsdom, React Testin
 | `@testing-library/jest-dom` | 8.0.0 | development | DOM matchers via its `./vitest` setup entry; peer `vitest >=5 <6` |
 | `@testing-library/user-event` | 14.6.15 | development | Realistic user interactions in component tests |
 
-`jsdom@30`/`31` declare `^22.22.2 || ^24.15.0 || >=26.0.0` and are **not** compatible with Node 24.11.1; the pinned 29.1.1 line declares `^20.19.0 || ^22.13.0 || >=24.0.0`. React Router 8.5.3 exports `createRoutesStub` for framework-mode route tests, so no extra React plugin is required: the dedicated config sets only `oxc: { jsx: { runtime: "automatic", development: true } }`, matching React Router's own Vite 8 JSX configuration. Supertest, Playwright, coverage tooling, ESLint and Prettier remain deferred to later Step 11 groups.
+`jsdom@30`/`31` declare `^22.22.2 || ^24.15.0 || >=26.0.0` and are **not** compatible with Node 24.11.1; the pinned 29.1.1 line declares `^20.19.0 || ^22.13.0 || >=24.0.0`. React Router 8.5.3 exports `createRoutesStub` for framework-mode route tests, so no extra React plugin is required: the dedicated config sets only `oxc: { jsx: { runtime: "automatic", development: true } }`, matching React Router's own Vite 8 JSX configuration. Supertest, Playwright and coverage tooling remain deferred to later Step 11 groups; ESLint and Prettier were adopted in Step 11 Group 3.
+
+## Code quality tooling (Step 11 Group 3)
+
+Lint and format tooling is installed **only in a new private root manifest** (`package.json` + `package-lock.json`); `client/` and `server/` manifests, lockfiles and dependencies are unchanged, preserving the independent-manifest, no-workspaces strategy. All six devDependencies are exact-pinned.
+
+| Package | Version | Responsibility |
+|---|---|---|
+| `eslint` | 9.39.5 | Flat-config linter for JS/JSX in `client/` and JS in `server/` |
+| `@eslint/js` | 9.39.5 | `js.configs.recommended` rule set |
+| `globals` | 17.15.0 | Browser and Node.js global definitions |
+| `eslint-plugin-react` | 7.37.5 | JSX/React rules (`recommended` + `jsx-runtime` flat rules; `react/prop-types` off) |
+| `eslint-plugin-react-hooks` | 7.1.1 | `rules-of-hooks` and `exhaustive-deps` |
+| `prettier` | 3.10.3 | JS/JSX/JSON formatting via explicit file globs only |
+
+ESLint 9.39.5 is used instead of 10.17.0 because `eslint-plugin-react@7.37.5` peers only up to `eslint ^9.7`. npm reports a non-blocking deprecation notice for the ESLint 9 line. Root scripts: `lint`, `lint:fix`, `format`, `format:check`; formatting is explicitly limited to JS/JSX/JSON (never CSS, Markdown, HTML, SQL or lockfiles). Prettier's `endOfLine: "auto"` matches the repository's `core.autocrlf=true` working tree.
 
 ## Implemented backend foundation (Step 09)
 
@@ -76,6 +91,6 @@ The server package now exposes `migrate:status` and `migrate:up` scripts. Connec
 | Supertest, Playwright | Proposed; API integration and browser E2E deferred to later Step 11 groups |
 | Pino, Sentry, UptimeRobot | Proposed logging, errors and uptime monitoring |
 
-Visco content is Proprietary — All Rights Reserved, subject to applicable legal rights and GitHub's terms; third-party dependencies retain their respective licenses. Verify compatibility, maintenance status, licenses, commercial usage and costs before adoption. Frontend and backend versions above are adopted; Docker, hosting, private receipt storage, backup storage and SMTP provider remain open. ESLint and Prettier installation is deferred to the dedicated code quality setup stage in Milestone 01 (Step 11) and requires developer approval. No new dependency without approval.
+Visco content is Proprietary — All Rights Reserved, subject to applicable legal rights and GitHub's terms; third-party dependencies retain their respective licenses. Verify compatibility, maintenance status, licenses, commercial usage and costs before adoption. Frontend and backend versions above are adopted; Docker, hosting, private receipt storage, backup storage and SMTP provider remain open. ESLint and Prettier were adopted in Step 11 Group 3 as root-only dev tooling; no client/server dependency was changed. No new dependency without approval.
 
-Local verification commands and their actual results are recorded in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md). A built-in `node:test` unit suite exists for Step 10 database foundation code, and the Vitest/React Testing Library/jsdom frontend suite was added in Step 11 Group 2. Supertest, Playwright, ESLint/Prettier and CI/CD remain deferred to later Step 11 groups.
+Local verification commands and their actual results are recorded in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md). A built-in `node:test` unit suite exists for Step 10 database foundation code, and the Vitest/React Testing Library/jsdom frontend suite was added in Step 11 Group 2. Supertest, Playwright and CI/CD remain deferred to later Step 11 groups; ESLint/Prettier tooling was added in Step 11 Group 3.

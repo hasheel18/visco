@@ -16,7 +16,7 @@ Current milestone: 01 — Foundation.
 8. **Set up React frontend and SSR** — **Completed**, including Git integration: squash-merged as `33874ea Establish React frontend and SSR foundation (#3)` on `main`.
 9. **Set up Express backend** — **Completed**; squash-merged as `d49fc50 Merge pull request #4 from hasheel18/feat/express-backend-foundation` on `main`.
 10. **Configure MySQL and migrations** — Implementation, mocked/static verification and Git integration **complete** (Step 10; PR #5, merge `1e48f14`). No live MySQL execution or integration test.
-11. **Configure testing and code quality** — Pending. The dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01; installation is deferred until this step and requires developer approval.
+11. **Configure testing and code quality** — ESLint and Prettier **completed** in Step 11 Group 3 (root tooling only; client/server manifests unchanged). Supertest API integration, browser E2E and CI remain deferred to later Step 11 groups.
 12. **Verify and commit project foundation** — Pending.
 
 ## OpenCode permission tests (completed, developer-reported)
@@ -216,15 +216,35 @@ Approved scope: the exact 11 files from the Group 2 inspection — the six exact
 
 Findings and deviations from the initial draft: `createRoutesStub` initialises asynchronously when the stub routes have loaders, so all rendering assertions use `findBy*` queries; this removed the transient `act(...)` warnings and the initial-hydration fallback warning. No test content or scope was changed beyond that adjustment. React Router's `createRoutesStub` ignores `clientLoader`, so admin rendering uses equivalent synthetic loader data while the real `clientLoader()` is asserted directly. Full hydration, SSR, API integration and browser E2E remain untested here. Node 24.11.1 restricts jsdom to the 29.x line; 30/31 require Node >=24.15.
 
+## Step 11 Group 3 implementation and verification results (implementation and local verification complete; Git integration pending)
+
+Approved scope: a private root tooling manifest with six exact-pinned devDependencies, a dedicated root flat ESLint config, `.prettierrc.json`, `.prettierignore`, and four documentation updates. No `client/` or `server/` package manifest, lockfile or architecture was changed; no application behavior was changed. Mechanical Prettier rewrites were confined to the approved JS/JSX/JSON scope.
+
+| Check | Command / context | Actual result |
+|---|---|---|
+| Install | `npm install` at root | Added 246 packages, audited 247; `found 0 vulnerabilities`; expected `npm warn deprecated eslint@9.39.5` notice |
+| Reproducible install | `npm ci` at root | Added 246 packages, audited 247; `found 0 vulnerabilities` |
+| Dependency audit | `npm audit` at root | `found 0 vulnerabilities`; no fixes applied |
+| Lint | `npm run lint` at root → `eslint client server` | Exit 0, zero errors and zero warnings; no `eslint-disable` comments added |
+| Format | `npm run format` then `npm run format:check` at root | Initial check flagged 30 in-scope files; `format` rewrote 11; final check: "All matched files use Prettier code style!" |
+| Frontend suite | `npm test` in `client/` | 2 files passed, 6 tests passed, 0 failed |
+| Frontend build | `npm run build` in `client/` | Client 108 modules and SSR 10 modules built successfully; 8.15 kB CSS |
+| Backend suite | `npm test` in `server/` | 71 tests, 71 pass, 0 fail (15 suites) |
+| Whitespace | `git diff --check` from repository root | Exit 0, no output |
+
+Configuration: root `eslint.config.js` uses `js.configs.recommended`, browser globals plus `eslint-plugin-react` (`recommended` + `jsx-runtime` flat rules, `react/prop-types` off) and `eslint-plugin-react-hooks` (`rules-of-hooks` error, `exhaustive-deps` warn) for `client/**/*.{js,jsx}`, Vitest test globals for `client/tests/**`, and `globals.node` for `server/**/*.js`; generated directories are ignored. Prettier uses `singleQuote: false`, `trailingComma: "all"` and `endOfLine: "auto"` — the last setting was required because `core.autocrlf=true` produces CRLF working files while Prettier's default `lf` would otherwise fail every check and convert all files. `format`/`format:check` use explicit JS/JSX/JSON globs only; CSS, Markdown, HTML, SQL and lockfiles are excluded.
+
+ESLint 9.39.5 was chosen over 10.17.0 because `eslint-plugin-react@7.37.5` declares peer `eslint ^3 … ^9.7` and does not support ESLint 10. `npm install`/`npm ci` emit a non-blocking deprecation notice for the ESLint 9 line. No genuine defects were found; the 11 rewritten files contain only mechanical wrapping/line-break changes (198 insertions, 82 deletions), concentrated in `server/tests/unit/migrations.test.js` (122/45) and `server/src/db/migrations.js` (17/11). `docs/TESTING.md` was intentionally not changed: its ESLint/Prettier statements are accurate historical records for Step 08 and Group 2; quality-gate results are recorded here.
+
 ## Technical debt log
 
 Format: ID / priority / impact / proposed resolution / status. No entries recorded yet. Record debt here as it is identified and fix it in small slices; see [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md#13-dependencies-and-technical-debt).
 
 ## Current task and next step
 
-Current task: Step 11 Group 2 frontend unit/component tests — implementation and local verification **complete**, committed as `e0773cb` and pushed; **PR #7 is open targeting `main`** and awaits review and merge. Step 10 Groups A–E and Git integration are complete through PR #5 (`1e48f14`). Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4); Group 1 backend tests are merged through PR #6 (`d1f8a23`). No deployment has been performed. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
+Current task: Step 11 Group 3 ESLint/Prettier — implementation and local verification **complete**, Git integration **pending**. Step 11 Group 2 frontend tests are complete: commit `e0773cb`, PR #7 merged, `main` now at `1259265`. Step 10 Groups A–E and Git integration are complete through PR #5 (`1e48f14`); Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4); Group 1 backend tests are merged through PR #6 (`d1f8a23`). No deployment has been performed. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
 
-Next step: await review and merge of PR #7 into `main`, then proceed with remaining Step 11 groups (Supertest API integration, browser E2E, ESLint/Prettier, CI). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration; automated secret scanning in CI, CodeQL, Dependabot version updates and mandatory CI gates; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design; full hydration/SSR behaviour beyond the jsdom unit tests. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No further Git operation or PR change without approval.
+Next step: await approval for Group 3 Git integration (branch, commit, push, PR), then proceed with remaining Step 11 groups (Supertest API integration, browser E2E, CI). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration; automated secret scanning in CI, CodeQL, Dependabot version updates and mandatory CI gates; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design; full hydration/SSR behaviour beyond the jsdom unit tests. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No further Git operation or PR change without approval.
 
 ## Session handover template
 

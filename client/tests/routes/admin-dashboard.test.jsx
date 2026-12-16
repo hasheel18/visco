@@ -30,7 +30,9 @@ test("admin dashboard renders verification UI and development warning", async ()
   render(<Stub initialEntries={["/admin"]} />);
 
   expect(
-    await screen.findByRole("heading", { name: /admin foundation verification/i }),
+    await screen.findByRole("heading", {
+      name: /admin foundation verification/i,
+    }),
   ).toBeInTheDocument();
   expect(
     screen.getByText("ADMIN_CLIENT_VERIFICATION_READY"),

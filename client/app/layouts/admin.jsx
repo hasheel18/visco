@@ -16,8 +16,8 @@ export default function AdminLayout() {
       <main id="admin-content" className="mx-auto max-w-5xl px-6 py-10">
         <p className="mb-6 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Unauthenticated development placeholder. No authentication,
-          authorization or dashboard features are implemented. Do not deploy
-          or expose publicly.
+          authorization or dashboard features are implemented. Do not deploy or
+          expose publicly.
         </p>
         <Outlet />
       </main>

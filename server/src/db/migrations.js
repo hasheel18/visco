@@ -36,14 +36,14 @@ function compareVersions(left, right) {
 
 export function parseServerVersion(raw) {
   const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(raw ?? "").trim());
-  return match
-    ? [Number(match[1]), Number(match[2]), Number(match[3])]
-    : null;
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
 }
 
 export function isSupportedVersion(raw) {
   const parsed = parseServerVersion(raw);
-  return parsed !== null && compareVersions(parsed, MINIMUM_SERVER_VERSION) >= 0;
+  return (
+    parsed !== null && compareVersions(parsed, MINIMUM_SERVER_VERSION) >= 0
+  );
 }
 
 function assertSupportedVersion(raw) {
@@ -199,7 +199,10 @@ export async function loadMigrations({
 
   return Promise.all(
     discovered.map(async (migration) => {
-      const upSql = await readFileText(path.join(directory, migration.upFileName), "utf8");
+      const upSql = await readFileText(
+        path.join(directory, migration.upFileName),
+        "utf8",
+      );
       let downSql = null;
       if (migration.downFileName) {
         downSql = await readFileText(
@@ -226,10 +229,10 @@ function safeErrorCode(error) {
 }
 
 async function acquireLock(connection) {
-  const [rows] = await connection.execute(
-    "SELECT GET_LOCK(?, ?) AS acquired",
-    [ADVISORY_LOCK_NAME, LOCK_TIMEOUT_SECONDS],
-  );
+  const [rows] = await connection.execute("SELECT GET_LOCK(?, ?) AS acquired", [
+    ADVISORY_LOCK_NAME,
+    LOCK_TIMEOUT_SECONDS,
+  ]);
   if (rows[0]?.acquired !== 1) {
     throw new MigrationError(
       "LOCK_UNAVAILABLE",
@@ -370,7 +373,9 @@ function validateApplied(migrations, appliedRows) {
     );
   }
 
-  const knownVersions = new Set(migrations.map((migration) => migration.version));
+  const knownVersions = new Set(
+    migrations.map((migration) => migration.version),
+  );
   const missingFiles = [...appliedRows.keys()].filter(
     (version) => !knownVersions.has(version),
   );
@@ -481,7 +486,8 @@ export function createMigrationRunner({
             .filter(
               (migration) =>
                 appliedRows.has(migration.version) &&
-                appliedRows.get(migration.version).checksum !== migration.checksum,
+                appliedRows.get(migration.version).checksum !==
+                  migration.checksum,
             )
             .map((migration) => migration.version),
           missingMigrationFiles: [...appliedRows.keys()].filter(

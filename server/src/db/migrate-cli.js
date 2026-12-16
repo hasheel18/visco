@@ -14,7 +14,8 @@ if (command !== "status" && command !== "up") {
 async function main() {
   const { runner, close } = createProductionMigrationRunner(loadDbConfig());
   try {
-    const result = command === "status" ? await runner.status() : await runner.up();
+    const result =
+      command === "status" ? await runner.status() : await runner.up();
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     if (error instanceof MigrationError) {
