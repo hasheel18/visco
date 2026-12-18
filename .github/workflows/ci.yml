@@ -1,0 +1,88 @@
+name: CI
+
+# pull_request (not pull_request_target) so forked PR code never receives
+# write-scoped tokens or repository secrets.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Least privilege: checkout needs contents:read; Gitleaks needs pull-requests:read
+# to fetch the PR diff. No write permissions and no repository secrets are used.
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+            server/package-lock.json
+
+      - name: Install root tooling
+        run: npm ci
+
+      # Advisory only: a newly published advisory in a transitive dependency
+      # must not break unrelated PRs. Findings remain visible in the log.
+      - name: Audit root dependencies (advisory)
+        run: npm audit
+        continue-on-error: true
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Install client dependencies
+        run: npm ci
+        working-directory: client
+
+      - name: Audit client dependencies (advisory)
+        run: npm audit
+        working-directory: client
+        continue-on-error: true
+
+      - name: Client unit tests
+        run: npm test
+        working-directory: client
+
+      - name: Client production build
+        run: npm run build
+        working-directory: client
+
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+
+      - name: Audit server dependencies (advisory)
+        run: npm audit
+        working-directory: server
+        continue-on-error: true
+
+      - name: Server unit and integration tests
+        run: npm test
+        working-directory: server
+
+      - name: Secret scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+          GITLEAKS_ENABLE_SUMMARY: "false"

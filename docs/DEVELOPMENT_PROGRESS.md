@@ -1,6 +1,6 @@
 # Development progress
 
-Status: planning complete; React/React Router/Tailwind frontend foundation, Express 5 backend foundation and the MySQL database foundation are implemented and verified locally with mocked/static checks. Database DDL was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2; API integration tests, browser E2E and CI remain deferred to later Step 11 groups. This document does not claim production readiness.
+Status: planning complete; React/React Router/Tailwind frontend foundation, Express 5 backend foundation and the MySQL database foundation are implemented and verified locally with mocked/static checks. Database DDL was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2; a GitHub Actions CI workflow was added in Step 11 Group 4. API integration tests and browser E2E remain deferred to later Step 11 groups. This document does not claim production readiness.
 
 Current milestone: 01 — Foundation.
 
@@ -8,7 +8,7 @@ Current milestone: 01 — Foundation.
 
 1. **Verify project directory** — Completed.
 2. **Verify development tools** — Completed for installed tool versions; compatibility and connectivity validation remain pending.
-3. **Configure Git and GitHub** — Initial setup completed according to developer confirmation. Business authorization, licensing and preliminary repository inspection completed; branch-protection ruleset creation confirmed. Ruleset configuration reviewed and normal pull request workflow verified through the first pull request (#1); individual branch-protection restrictions have **not** been independently enforcement-tested. Mandatory automated CI status checks deferred to Step 11.
+3. **Configure Git and GitHub** — Initial setup completed according to developer confirmation. Business authorization, licensing and preliminary repository inspection completed; branch-protection ruleset creation confirmed. Ruleset configuration reviewed and normal pull request workflow verified through the first pull request (#1); individual branch-protection restrictions have **not** been independently enforcement-tested. A CI workflow was added in Step 11 Group 4; making it a required branch-protection status check remains a pending admin action.
 4. **Configure OpenCode** — Completed.
 5. **Evaluate and select free AI models** — Preliminary evaluation completed.
 6. **Finalize AI permissions and engineering standards** — **Completed** (developer-confirmed; results recorded below).
@@ -16,7 +16,7 @@ Current milestone: 01 — Foundation.
 8. **Set up React frontend and SSR** — **Completed**, including Git integration: squash-merged as `33874ea Establish React frontend and SSR foundation (#3)` on `main`.
 9. **Set up Express backend** — **Completed**; squash-merged as `d49fc50 Merge pull request #4 from hasheel18/feat/express-backend-foundation` on `main`.
 10. **Configure MySQL and migrations** — Implementation, mocked/static verification and Git integration **complete** (Step 10; PR #5, merge `1e48f14`). No live MySQL execution or integration test.
-11. **Configure testing and code quality** — ESLint and Prettier **completed** in Step 11 Group 3 (root tooling only; client/server manifests unchanged). Supertest API integration, browser E2E and CI remain deferred to later Step 11 groups.
+11. **Configure testing and code quality** — ESLint and Prettier **completed** in Step 11 Group 3 (root tooling only; client/server manifests unchanged). CI was added in Step 11 Group 4. Supertest API integration and browser E2E remain deferred to later Step 11 groups.
 12. **Verify and commit project foundation** — Pending.
 
 ## OpenCode permission tests (completed, developer-reported)
@@ -236,15 +236,35 @@ Configuration: root `eslint.config.js` uses `js.configs.recommended`, browser gl
 
 ESLint 9.39.5 was chosen over 10.17.0 because `eslint-plugin-react@7.37.5` declares peer `eslint ^3 … ^9.7` and does not support ESLint 10. `npm install`/`npm ci` emit a non-blocking deprecation notice for the ESLint 9 line. No genuine defects were found; the 11 rewritten files contain only mechanical wrapping/line-break changes (198 insertions, 82 deletions), concentrated in `server/tests/unit/migrations.test.js` (122/45) and `server/src/db/migrations.js` (17/11). `docs/TESTING.md` was intentionally not changed: its ESLint/Prettier statements are accurate historical records for Step 08 and Group 2; quality-gate results are recorded here.
 
+## Step 11 Group 4 implementation and verification results (implementation and local verification complete; Git integration pending)
+
+Approved scope: one new GitHub Actions workflow (`.github/workflows/ci.yml`) and documentation updates only. No application code, dependency, manifest, migration or database change; no deployment, publishing, Playwright, CodeQL or Dependabot workflow. Implemented on `feature/ci-workflow`; no staging, commit, push or pull request was performed during implementation.
+
+Workflow: `pull_request` and `push` on `main`, not `pull_request_target`; one `verify` job on `ubuntu-latest` using Node 24. Actions pinned to verified immutable commit SHAs with version comments: `actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0` (`fetch-depth: 0` for Gitleaks history scanning), `actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0` (npm cache keyed on all three lockfiles), and `gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0`. Permissions are `contents: read` and `pull-requests: read` only; PR comments, artifact upload and job summary are disabled for Gitleaks; the only secret reference is the read-scoped `secrets.GITHUB_TOKEN`. Each `npm audit` is non-gating (`continue-on-error: true`) in root, `client/` and `server/`. No service container, live MySQL or production credential is used.
+
+| Check | Command / context | Actual result |
+|---|---|---|
+| Actions schema validation | `actionlint v1.7.12` (downloaded to the approved temp folder; published SHA-256 `6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9` verified locally) on `.github/workflows/ci.yml` | Exit 0, no errors or warnings |
+| YAML 1.2 structural check | Local `js-yaml@4.3.3` script (deleted after use) | 16/16 assertions passed, including `on` as a string key, both triggers, minimal permissions, three pinned SHAs, `fetch-depth: 0`, three lockfiles, three advisory audits and Gitleaks comment disabling |
+| Lockfile reproducibility | `npm ci --dry-run` at root, in `client/` and in `server/` | Exit 0 for all three; no real install performed |
+| Lint | `npm run lint` at root | Exit 0, zero errors and zero warnings |
+| Format | `npm run format:check` at root | "All matched files use Prettier code style!", exit 0 |
+| Frontend tests | `npm test` in `client/` | 2 test files, 6 tests passed, 0 failed (38.39 s wall time) |
+| Frontend build | `npm run build` in `client/` | Client 108 modules and SSR 10 modules built; 8.15 kB CSS |
+| Backend tests | `npm test` in `server/` | 71 tests, 15 suites, 71 pass, 0 fail |
+| Dependency audits | `npm audit` at root, in `client/` and in `server/` | `found 0 vulnerabilities` in all three; advisory steps, no fixes applied |
+
+Limitations and deviations: the workflow has not run on GitHub (no push or PR was made), so the live check result and its branch-protection enforcement are unverified; required status checks need a separate approved admin action. GitHub Dependency Review is deliberately deferred — an **approved deviation** from `ENGINEERING_STANDARDS.md` §10 and `DEPLOYMENT.md`, recorded in `DECISIONS.md`. CI does not rely on Dependabot alerts as a confirmed control. No live MySQL, migration execution, browser E2E, deployment or production data was involved.
+
 ## Technical debt log
 
 Format: ID / priority / impact / proposed resolution / status. No entries recorded yet. Record debt here as it is identified and fix it in small slices; see [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md#13-dependencies-and-technical-debt).
 
 ## Current task and next step
 
-Current task: Step 11 Group 3 ESLint/Prettier — implementation and local verification **complete**, Git integration **pending**. Step 11 Group 2 frontend tests are complete: commit `e0773cb`, PR #7 merged, `main` now at `1259265`. Step 10 Groups A–E and Git integration are complete through PR #5 (`1e48f14`); Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4); Group 1 backend tests are merged through PR #6 (`d1f8a23`). No deployment has been performed. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
+Current task: Step 11 Group 4 CI — implementation and local verification **complete**, Git integration **pending** on `feature/ci-workflow`; no staging, commit, push or PR was performed. Step 11 Group 3 ESLint/Prettier is complete: PR #8 merged as `a521c41` on `main`. Step 11 Group 2 frontend tests are complete: commit `e0773cb`, PR #7 merged; `main` was at `1259265` before PR #8. Step 10 Groups A–E are complete through PR #5 (`1e48f14`); Step 08 is complete (`33874ea`); Step 09 is complete and merged (`d49fc50`, PR #4); Group 1 backend tests are merged through PR #6 (`d1f8a23`). No deployment has been performed. Human review during solo development means developer self-review and explicit approval, not independent peer review; AI-generated reviews are advisory.
 
-Next step: await approval for Group 3 Git integration (branch, commit, push, PR), then proceed with remaining Step 11 groups (Supertest API integration, browser E2E, CI). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration; automated secret scanning in CI, CodeQL, Dependabot version updates and mandatory CI gates; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design; full hydration/SSR behaviour beyond the jsdom unit tests. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No further Git operation or PR change without approval.
+Next step: await approval for Group 4 Git integration (commit, push, PR), then proceed with the remaining Step 11 groups (Supertest API integration, browser E2E). Step 12 (verify and commit project foundation) requires explicit approval. Remaining validations: no live MySQL integration or migration execution; provider privacy and long-term free availability; individual branch-protection restrictions have not been independently enforcement-tested; staged secret scanning remains a mandatory manual gate until the CI secret scan is live on GitHub; the CI check has not run on GitHub and is not yet a required branch-protection status check; GitHub Dependency Review is deferred by approval (documented deviation); CodeQL and Dependabot version updates remain deferred; OS signal delivery for graceful shutdown on Windows; hosting, same-origin deployment topology and production readiness; admin authentication/authorization design; full hydration/SSR behaviour beyond the jsdom unit tests. The two identical React Router copies are documented and smoke-tested but remain an integration risk. No further Git operation or PR change without approval.
 
 ## Session handover template
 
