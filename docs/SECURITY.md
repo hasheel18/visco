@@ -26,16 +26,16 @@ These checks do **not** guarantee the repository is free of secrets. Never commi
 
 Dedicated local secret scanning (developer-reported, actual executed results):
 
-The developer installed **Gitleaks v8.30.1** through WinGet as a **local development security tool**. Gitleaks is **not** an application dependency: it was not added to the project's `package.json`, runtime or build toolchain, and is not part of CI. It was used only for local scanning of the repository.
+The developer installed **Gitleaks v8.30.1** through WinGet as a **local development security tool**. Gitleaks is **not** an application dependency: it was not added to the project's `package.json`, runtime or build toolchain. Automated secret scanning was added to CI in Step 11 Group 4 through the pinned `gitleaks/gitleaks-action@v3.0.0` in `.github/workflows/ci.yml`; PR comments, artifact upload and job summary are disabled and the workflow does not expose repository secrets to PR code.
 
 | Scan | Command | Scope / timing | Result |
 |---|---|---|---|
 | Git history | `gitleaks git --redact --verbose --log-opts="--all" .` | 1 commit; 26,118 bytes; 261 ms | No leaks found |
 | Working directory | `gitleaks dir --redact --verbose .` | 59,877 bytes; 22.2 ms | No leaks found |
 
-These are the actual results reported by the developer from locally executed scans. This dedicated scanning is distinct from the preliminary pattern inspection above and reduces risk, but it does **not** guarantee the repository is free of secrets. Staged Gitleaks scans passed according to developer confirmation; staged secret scanning remains a **mandatory manual gate for future applicable commits** until automated CI integration at Step 11. Until then, all secret scanning is a manual gate.
+These are the actual results reported by the developer from locally executed scans. This dedicated scanning is distinct from the preliminary pattern inspection above and reduces risk, but it does **not** guarantee the repository is free of secrets. Staged Gitleaks scans passed according to developer confirmation. A CI secret scan was added in Step 11 Group 4 but has not yet run on GitHub, so staged secret scanning remains a **mandatory manual gate for future applicable commits** until that check is live.
 
-Branch protection: creation of the `main` ruleset is developer-confirmed. Intended rules: require pull requests, restrict deletions, block force pushes, zero required approvals for solo development, require conversation resolution and no bypass actors. The configuration was reviewed and the normal pull request workflow verified through the first pull request (#1, squash-merged as `b395896`); individual branch-protection restrictions have **not** been independently enforcement-tested and must not be treated as verified controls. Only mandatory automated CI status checks are deferred until Step 11; manual gates apply until then.
+Branch protection: creation of the `main` ruleset is developer-confirmed. Intended rules: require pull requests, restrict deletions, block force pushes, zero required approvals for solo development, require conversation resolution and no bypass actors. The configuration was reviewed and the normal pull request workflow verified through the first pull request (#1, squash-merged as `b395896`); individual branch-protection restrictions have **not** been independently enforcement-tested and must not be treated as verified controls. A CI workflow was added in Step 11 Group 4; making it a required branch-protection status check remains a pending admin action, so manual gates still apply until then.
 
 GitHub security features (developer-reported):
 
@@ -43,6 +43,8 @@ GitHub security features (developer-reported):
 |---|---|
 | Enabled | Private vulnerability reporting; dependency graph; Dependabot alerts; Dependabot security updates; grouped security updates; Secret Protection; push protection |
 | Disabled | AI Scan; agentic autofix; Copilot Autofix (developer confirmation) |
-| Deferred to Step 11 | CodeQL; Dependabot version updates; mandatory automated CI quality gates/status checks |
+| Deferred to Step 11 | CodeQL; Dependabot version updates; required CI status checks in branch protection |
+
+CI quality gates (lint, format check, tests, build and secret scan) were implemented in Step 11 Group 4 but are not yet enforced as required branch-protection status checks. GitHub Dependency Review is deferred by explicit developer approval — an approved deviation from `ENGINEERING_STANDARDS.md` §10 and `DEPLOYMENT.md`. The CI workflow does not depend on or assume that Dependabot alerts are enabled, and does not treat them as a confirmed control.
 
 Human review during solo development means developer self-review and explicit approval; it does not constitute independent peer review. AI-generated reviews are advisory only. Engineering process and CI gate policy are authoritative in [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md); rationale is in [ADR-0002](adr/0002-public-github-repository.md).
