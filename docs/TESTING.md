@@ -1,5 +1,5 @@
 # Testing strategy
-Comprehensive hybrid testing: Vitest unit tests, React Testing Library components, Supertest API integration with isolated MySQL, Playwright critical E2E (Chromium, Firefox, WebKit), manual browser/device tests, authorized OWASP ZAP, Lighthouse, axe-core, business acceptance and recovery tests. GitHub Actions runs required checks.
+Comprehensive hybrid testing: Vitest unit tests, React Testing Library components, Supertest API integration with isolated MySQL, Playwright critical E2E (Chromium, Firefox, WebKit), manual browser/device tests, authorized OWASP ZAP, Lighthouse, axe-core, business acceptance and recovery tests. GitHub Actions runs the CI checks described in the CI workflow; required branch-protection status checks are not confirmed as enforced.
 
 Critical scenarios: invalid password/OTP denied; recovery codes single-use; unauthenticated finance access denied; last admin protected; negative/concurrent stock updates rejected; maintenance stock unavailable; inactive rates hidden; exact cashbook calculations; no duplicate maintenance expenses; private receipt access denied; audit immutable via UI/API; successful backup restore; correct WhatsApp prefill.
 
@@ -7,7 +7,7 @@ Targets: all critical workflows pass; at least 80% critical business logic cover
 
 ## Step 08 foundation verification (completed; not an automated test suite)
 
-Automated testing infrastructure (Vitest, React Testing Library, Supertest, Playwright), ESLint/Prettier and CI/CD are **deferred to Step 11**. At Step 08 no automated test suite existed; the results below are tool-observed command outputs or developer-confirmed manual checks, recorded with their source. The Step 10 `node:test` suite described later is separate and does not replace the deferred framework-based suite.
+At Step 08, automated testing infrastructure (Vitest, React Testing Library, Supertest, Playwright), ESLint/Prettier and CI/CD were **deferred to Step 11**. Step 11 Groups 1–4 subsequently adopted backend unit tests, Vitest/React Testing Library, ESLint/Prettier and CI; Supertest and Playwright are not implemented. At Step 08 no automated test suite existed; the results below are tool-observed command outputs or developer-confirmed manual checks, recorded with their source. The Step 10 `node:test` suite described later is separate and does not replace the framework-based suite.
 
 | Check | Source | Actual result |
 |---|---|---|
@@ -91,3 +91,9 @@ Approved scope: a dedicated `client/vitest.config.js` (Vitest 5.1.2, jsdom 29.1.
 Test coverage: public home renders loader-driven verification data, navigation links and the skip link; clicking the admin link navigates to the admin placeholder; the real `loader()` and `meta()` contracts are asserted directly. Admin dashboard renders the verification status, development warning and back link; the real `clientLoader()` and `meta()` contracts are asserted directly; `HydrateFallback` renders its fallback marker.
 
 Limitations: React Router's `createRoutesStub` does **not** execute a stub route's `clientLoader` (verified in its installed source), so admin route rendering receives equivalent synthetic data through a stub loader while the real `clientLoader()` is unit-tested separately. Full hydration timing (`clientLoader.hydrate` and `HydrateFallback` transition) and real SSR are not exercised by jsdom tests. Route rendering with loaders initialises asynchronously, so queries use `findBy*` to await the router and avoid `act(...)` warnings. No reusable components exist yet beyond the two layouts, which are covered through the route tests. These tests do not replace the critical-scenario catalogue above, API integration tests or browser E2E.
+
+## Step 12 Group A — foundation verification (read-only, completed 2026-12-19)
+
+Coverage clarification: the backend `npm test` suite ran 71 tests across 15 suites, all passing (six `node:test` unit files plus the loopback API integration file, using injected mocks and synthetic config); the frontend `npm test` ran 6 tests across 2 Vitest/React Testing Library files, all passing; the client production build succeeded with 108 client and 10 SSR modules. `npm audit` reported 0 vulnerabilities in root, `client/` and `server/`. Full-history Gitleaks (11 commits) and working-tree Gitleaks scans found no leaks. GitHub Actions succeeded on the PR #9 head and on `main` (run 50372773068, all 15 steps).
+
+Not covered: Supertest API integration tests, browser E2E (Chromium/Firefox/WebKit), accessibility automation and Lighthouse, live MySQL migration execution, deployment smoke tests, comprehensive security verification and production readiness. The jsdom route tests do not exercise full hydration timing or real SSR; see the limitations above and in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).

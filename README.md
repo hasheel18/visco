@@ -2,7 +2,7 @@
 
 Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 — Foundation. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; Supertest API tests, browser E2E and CI remain deferred to later Step 11 groups. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
+> **Status:** Milestone 01 — Foundation. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; CI was added in Step 11 Group 4 and merged through PR #9, with PR-head and `main` push checks passing. Supertest API tests and browser E2E are not implemented. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -47,7 +47,7 @@ All admin capabilities are planned requirements; the current `/admin` route is a
 | Node.js + Express | HTTP API foundation, static assets and React Router SSR host | Implemented in Step 09 with Express 5; `GET /api/health` only |
 | MySQL + mysql2 | Relational data, parameterized SQL and transactions | Foundation implemented in Step 10: lazy pool, validated config, migration runner and 24-table initial schema; no business repositories or endpoints yet |
 | Git + GitHub | Version control and review | In use; branch-protection configuration reviewed, individual restrictions untested |
-| GitHub Actions | Future automated verification and controlled releases | Mandatory checks deferred to Step 11 |
+| GitHub Actions | CI verification on pull requests and pushes to `main` | Implemented in Step 11 Group 4 (PR #9); required status checks not confirmed as enforced |
 | OpenCode | Supervised AI development assistant under a free-only model policy | In use |
 | Cloudinary, Motion, Lucide React, Recharts | Proposed media, animation, icons and charts | Proposed; not adopted |
 | React Hook Form, Zod, Nodemailer | Proposed forms, validation and SMTP | Proposed; not adopted |
@@ -102,7 +102,7 @@ visco/
 └── docs/                       Authoritative project documentation
 ```
 
-The root `tests/` directory still contains its `.gitkeep` placeholders; `client/tests/` now holds the frontend unit/component suite. `database/migrations/` contains the initial 24-table business migration; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `services`, `repositories` and `validators/` remain placeholders. A `node:test` unit suite exists for Step 10 database code and a Vitest suite for the frontend; API integration tests, browser E2E and CI remain deferred to later Step 11 groups.
+The root `tests/` directory still contains its `.gitkeep` placeholders; `client/tests/` now holds the frontend unit/component suite. `database/migrations/` contains the initial 24-table business migration; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `services`, `repositories` and `validators/` remain placeholders. A `node:test` unit suite exists for Step 10 database code and a Vitest suite for the frontend; Supertest API tests and browser E2E are not implemented; CI was added in Step 11 Group 4 and verified through PR #9.
 
 ## Local development and production commands
 
@@ -129,7 +129,7 @@ Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` 
 
 In production mode Express serves `/api`, the built static assets and React Router SSR from one origin; it resolves `client/build/` with absolute paths and does not require `client/` as the working directory. Set `HOST` explicitly if a non-loopback bind is required by a future hosting topology.
 
-Verification results (dependency tree, audit, builds, development proxy, SSR, production smoke tests, browser hydration/navigation checks, graceful shutdown, the Step 11 Group 2 frontend test suite and the Group 3 lint/format gates) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
+Verification results (dependency tree, audit, builds, development proxy, SSR, production smoke tests, browser hydration/navigation checks, graceful shutdown, the Step 11 frontend test suite and lint/format gates, Step 11 Group 4 CI and Step 12 Group A foundation verification) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
 
 ## Documentation index
 
@@ -153,7 +153,7 @@ Verification results (dependency tree, audit, builds, development proxy, SSR, pr
 - Read [AGENTS.md](AGENTS.md) before any work. Plans require explicit approval before edits.
 - No dependency installation, schema change, Git operation or deployment without explicit developer approval.
 - Work proceeds in small, reviewable vertical slices with developer self-review and explicit approval; this is not independent peer review.
-- Staged secret scanning is a mandatory manual gate until automated CI integration; Supertest/E2E tests and CI gates are deferred to later Step 11 groups, while root-level lint and format gates are available now.
+- Staged secret scanning remains a mandatory manual gate; CI secret scanning passed on PR #9 and `main`. Supertest/E2E tests are not implemented; root-level lint and format gates and the CI workflow are available.
 - AI assistance uses free-only models with human supervision; AI-generated reviews are advisory only.
 - Never commit secrets, production data, backups or private receipts. The admin placeholder is unauthenticated; client rendering and `noindex` are not security controls.
 
