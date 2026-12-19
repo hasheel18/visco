@@ -18,7 +18,7 @@ Hybrid scheduling; estimates assume 15–20 hours/week, 300–400 hours total. Q
 
 The dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01 (Step 11 in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)). It was adopted in Step 11 Group 3 (ESLint/Prettier) and CI was added in Group 4 and verified through PR #9; no new dependency was introduced.
 
-Next milestone after Milestone 01 closure: **02 Authentication** (secure sessions, TOTP, recovery, admin management, audit foundation) as listed in the table above. Milestone 01 closure is Step 12 in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) and is not yet complete.
+Milestone 01 was closed in Step 12 Group C (documentation-only closure in the working tree; PR #10, `f04b9f7`, completed Step 11 Group 4 and is not a Group C closure PR). The current next milestone is **02 Authentication** (secure sessions, TOTP, recovery, admin management, audit foundation) as listed in the table above; it has **not started**. See [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
 
 Release checkpoints: core (1–6), business management (7–9), UX (10), full production (11–12). Earlier commercial release requires applicable security, backup, hosting, monitoring and acceptance gates first.
 

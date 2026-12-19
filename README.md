@@ -2,7 +2,7 @@
 
 Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 — Foundation. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; CI was added in Step 11 Group 4 and merged through PR #9, with PR-head and `main` push checks passing. Supertest API tests and browser E2E are not implemented. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
+> **Status:** Milestone 01 closure documented in Step 12 Group C; documentation closure prepared in the working tree; integration pending review and approval. Milestone 02 — Authentication is next and not started. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; CI was added in Step 11 Group 4 — PR #9 (`5a8a171`) merged it and PR #10 (`f04b9f7`) completed Group 4 by moving Gitleaks after checkout (PR #10 is not the Group C closure PR). Both revisions passed GitHub Actions: PR #9 run `50372773068` and PR #10 head check `155744129307` / `main` run `50475103887` (all 15 steps, Gitleaks step 3 before Node.js setup). Supertest API tests and browser E2E are not implemented. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -153,7 +153,7 @@ Verification results (dependency tree, audit, builds, development proxy, SSR, pr
 - Read [AGENTS.md](AGENTS.md) before any work. Plans require explicit approval before edits.
 - No dependency installation, schema change, Git operation or deployment without explicit developer approval.
 - Work proceeds in small, reviewable vertical slices with developer self-review and explicit approval; this is not independent peer review.
-- Staged secret scanning remains a mandatory manual gate; CI secret scanning passed on PR #9 and `main`. Supertest/E2E tests are not implemented; root-level lint and format gates and the CI workflow are available.
+- Manual staged Gitleaks scanning was required until the latest revision was confirmed operational by `main` run `50475103887`; any change to that requirement needs an explicit developer decision. CI secret scanning passed on PR #9 (`main` run `50372773068`) and on PR #10 (head check `155744129307`, `main` run `50475103887`, Gitleaks step 3 after checkout). Supertest/E2E tests are not implemented; root-level lint and format gates and the CI workflow are available.
 - AI assistance uses free-only models with human supervision; AI-generated reviews are advisory only.
 - Never commit secrets, production data, backups or private receipts. The admin placeholder is unauthenticated; client rendering and `noindex` are not security controls.
 
