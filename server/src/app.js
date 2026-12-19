@@ -3,6 +3,7 @@ import path from "node:path";
 import { createRequestHandler } from "@react-router/express";
 import express from "express";
 
+import { loadSecurityConfig } from "./config/security.js";
 import { createHealthController } from "./controllers/health.js";
 import {
   apiNotFoundHandler,
@@ -17,10 +18,16 @@ function toExpressPath(publicPath) {
   return normalized.length > 1 ? normalized.replace(/\/+$/, "") : "/";
 }
 
-export function createApp({ config, build = null }) {
+export function createApp({
+  config,
+  build = null,
+  security = loadSecurityConfig(),
+}) {
   const app = express();
   app.disable("x-powered-by");
   app.locals.config = config;
+  app.set("trust proxy", security.trustProxy);
+  app.locals.publicOrigin = security.publicOrigin;
 
   // Scoped to /api so React Router actions keep their raw request stream.
   app.use("/api", express.json({ limit: config.jsonBodyLimit }));
