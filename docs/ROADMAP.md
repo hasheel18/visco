@@ -16,7 +16,9 @@ Hybrid scheduling; estimates assume 15–20 hours/week, 300–400 hours total. Q
 | 11 Hardening | 18–19 | Security, restore tests, E2E, business acceptance |
 | 12 Deployment | 20 | Hosting, domain, HTTPS, monitoring, production verification |
 
-The dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01 (Step 11 in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)). Installation remains deferred until Step 11 and requires developer approval.
+The dedicated ESLint, Prettier and code quality setup stage belongs to Milestone 01 (Step 11 in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)). It was adopted in Step 11 Group 3 (ESLint/Prettier) and CI was added in Group 4 and verified through PR #9; no new dependency was introduced.
+
+Next milestone after Milestone 01 closure: **02 Authentication** (secure sessions, TOTP, recovery, admin management, audit foundation) as listed in the table above. Milestone 01 closure is Step 12 in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) and is not yet complete.
 
 Release checkpoints: core (1–6), business management (7–9), UX (10), full production (11–12). Earlier commercial release requires applicable security, backup, hosting, monitoring and acceptance gates first.
 

@@ -10,7 +10,7 @@ The developer selected public visibility for the Visco GitHub repository. Git an
 
 ## Decision
 
-The repository is public. Branch protection and pull request review are applied through the confirmed ruleset; mandatory CI status checks are deferred to Step 11, with manual gates until then. No secrets, production data, backups, private receipts or credentials may be committed.
+The repository is public. Branch protection and pull request review are applied through the confirmed ruleset; a CI workflow was added in Step 11 Group 4 and ran successfully on PR #9 and `main`, but mandatory status checks are not confirmed as enforced in branch protection, so manual gates continue. No secrets, production data, backups, private receipts or credentials may be committed.
 
 ## Confirmed by developer
 
@@ -27,8 +27,8 @@ The authoritative configuration record is [SECURITY.md](../SECURITY.md).
 ## Still pending / not independently verified
 
 - Individual branch-protection restrictions have **not** been independently enforcement-tested; configuration review and a successful normal pull request workflow are distinct from independently tested enforcement. Do not treat untested restrictions as verified controls.
-- Only mandatory automated CI status checks are deferred until Step 11, along with CodeQL and Dependabot version updates.
-- A dedicated local Gitleaks v8.30.1 scan and staged scans have been performed (see above); neither guarantees an absence of secrets. Staged secret scanning remains a mandatory manual gate for future applicable commits until automated CI integration at Step 11.
+- Remaining deferred items: mandatory automated CI status checks (workflow exists and passed on PR #9/`main` but enforcement is unconfirmed), CodeQL and Dependabot version updates.
+- A dedicated local Gitleaks v8.30.1 scan and staged scans have been performed (see above); neither guarantees an absence of secrets. Staged secret scanning remains a mandatory manual gate for future applicable commits (CI secret scanning passed on PR #9 and `main`).
 
 ## Alternatives
 

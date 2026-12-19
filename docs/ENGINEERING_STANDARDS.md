@@ -31,7 +31,7 @@ Where a topic has both a design and a process aspect, the design specification s
 
 ## 2. Clean code and conventions
 
-JavaScript only (no TypeScript); consistent naming for files, functions and tests; small functions with clear responsibilities; explicit error and async handling; no dead or commented-out code; comments explain *why*, not *what*. Lint and format rules will be codified when ESLint and Prettier are adopted at the dedicated code quality setup stage, which belongs to Milestone 01 (Step 11); installation is deferred until then and requires developer approval. Until then, follow the conventions of neighbouring code and flag inconsistencies in review.
+JavaScript only (no TypeScript); consistent naming for files, functions and tests; small functions with clear responsibilities; explicit error and async handling; no dead or commented-out code; comments explain *why*, not *what*. Lint and format rules were codified in Step 11 Group 3 with root-only ESLint 9 and Prettier 3 tooling; follow the configured rules and the conventions of neighbouring code, and flag inconsistencies in review.
 
 ## 3. Modular monolithic architecture
 
@@ -73,13 +73,13 @@ Write an ADR only for decisions that are hard to reverse or affect architecture,
 
 **Ready:** requirement ID and acceptance criteria recorded; UI/API/migration impact known; dependencies approved; test and security approach identified; no unresolved blocker.
 
-**Done (application changes):** acceptance criteria met; migrations verified where the task changes schema; tests written and actually passing with results recorded where the task changes behaviour; accessibility, build and other technical checks applied where relevant to the approved task; documentation updated; CI gates green (CI workflow exists from Step 11 Group 4; enforcement as required status checks pending); developer self-review and explicit approval recorded, with no claim of independent peer review; no secrets introduced. Task-specific qualification does **not** weaken mandatory security or quality gates for application changes. Approved deviations are recorded explicitly.
+**Done (application changes):** acceptance criteria met; migrations verified where the task changes schema; tests written and actually passing with results recorded where the task changes behaviour; accessibility, build and other technical checks applied where relevant to the approved task; documentation updated; CI gates green (CI workflow verified on the PR #9 head and `main` push; required status-check enforcement not confirmed); developer self-review and explicit approval recorded, with no claim of independent peer review; no secrets introduced. Task-specific qualification does **not** weaken mandatory security or quality gates for application changes. Approved deviations are recorded explicitly.
 
 **Done (documentation-only changes):** documentation consistency reviewed; references and links validated; approved functional scope verified unchanged; applicable security and Git checks performed; no secrets introduced.
 
 ## 13. Dependencies and technical debt
 
-No new dependency without approval. Evaluate necessity, licence, commercial terms, maintenance status, security advisories and cost before adoption; commit lockfiles, review updates monthly and remove unused packages. ESLint and Prettier installation is deferred to the dedicated code quality setup stage in Milestone 01 (Step 11) and requires developer approval. Record debt in the log in `docs/DEVELOPMENT_PROGRESS.md` with ID, priority, impact and proposed resolution; fix it in small slices rather than big-bang rewrites.
+No new dependency without approval. Evaluate necessity, licence, commercial terms, maintenance status, security advisories and cost before adoption; commit lockfiles, review updates monthly and remove unused packages. ESLint and Prettier were adopted in Step 11 Group 3 as root-only dev tooling with developer approval; CI gates were added in Step 11 Group 4 and verified on the PR #9 head and `main` push. Record debt in the log in `docs/DEVELOPMENT_PROGRESS.md` with ID, priority, impact and proposed resolution; fix it in small slices rather than big-bang rewrites.
 
 ## 14. Human-supervised AI development
 
