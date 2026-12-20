@@ -22,12 +22,19 @@ export function createApp({
   config,
   build = null,
   security = loadSecurityConfig(),
+  session = null,
 }) {
   const app = express();
   app.disable("x-powered-by");
   app.locals.config = config;
   app.set("trust proxy", security.trustProxy);
   app.locals.publicOrigin = security.publicOrigin;
+
+  // Optional, injected by the auth slice; existing callers are unchanged.
+  // Mounted after trust proxy and before API/SSR so both see the same session.
+  if (typeof session === "function") {
+    app.use(session);
+  }
 
   // Scoped to /api so React Router actions keep their raw request stream.
   app.use("/api", express.json({ limit: config.jsonBodyLimit }));

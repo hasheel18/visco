@@ -97,3 +97,19 @@ Limitations: React Router's `createRoutesStub` does **not** execute a stub route
 Coverage clarification: the backend `npm test` suite ran 71 tests across 15 suites, all passing (six `node:test` unit files plus the loopback API integration file, using injected mocks and synthetic config); the frontend `npm test` ran 6 tests across 2 Vitest/React Testing Library files, all passing; the client production build succeeded with 108 client and 10 SSR modules. `npm audit` reported 0 vulnerabilities in root, `client/` and `server/`. Full-history Gitleaks (11 commits) and working-tree Gitleaks scans found no leaks. GitHub Actions succeeded on the PR #9 head and on `main` (run 50372773068, all 15 steps).
 
 Not covered: Supertest API integration tests, browser E2E (Chromium/Firefox/WebKit), accessibility automation and Lighthouse, live MySQL migration execution, deployment smoke tests, comprehensive security verification and production readiness. The jsdom route tests do not exercise full hydration timing or real SSR; see the limitations above and in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+
+## Milestone 02 Group G4 — session foundation tests (implementation complete, 2026-12-20)
+
+Approved scope: five new `node:test` unit files (session config, strict cookies, `admin_sessions` repository, session service, session middleware), one loopback integration file, an explicit test-script update and documentation only. No new dependency, migration, endpoint, Supertest or live database. All fixtures are synthetic; keys are fixed synthetic buffers, TOTP secrets are generated locally and no plaintext token is stored in test fixtures.
+
+| Check | Command / context | Actual result |
+|---|---|---|
+| Syntax | `node --check` on 12 backend files (5 new sources, `app.js`, 6 new tests) | Exit 0, no output |
+| Backend suite | `npm test` in `server/` | **175 tests, 175 pass, 0 fail** across 34 suites; 51 new G4 tests (45 unit, 6 loopback integration), including the F-01 production-Secure and F-05 monotonic-activity regressions |
+| Lint | `npm run lint` at root | Exit 0, zero errors and zero warnings |
+| Format | `npm run format:check` at root | Initially flagged 7 new files; after `prettier --write` on those approved files, "All matched files use Prettier code style!", exit 0 |
+| Whitespace | `git diff --check` | Recorded in the final handover; no whitespace error |
+
+Coverage: pending challenges persist a hash only and cannot authenticate; TOTP failure, expiry, wrong purpose, foreign challenge and inactive admin are rejected without consuming; successful pending-to-authenticated transition replaces the hash, sets a 12-hour absolute expiry and issues a cookie only after the database work; concurrent/replayed verification yields one winner; inactivity cutoff and absolute-expiry boundaries, failed conditional touch, rotation conflicts and revocation are exercised. Cookie tests cover parsing, duplicates, malformed/oversized headers, Secure attributes and clearing, including a production-Secure regression using validated G2 configuration and rejection of insecure explicit options under an https origin. Middleware tests assert safe DTOs and error forwarding. Loopback tests verify the full cookie flow through real middleware with an in-memory repository, plus health/404 regressions and injected-middleware backward compatibility.
+
+Limitations: repository SQL is verified by injected-connection mocks, not a real MySQL server; the in-memory repository mirrors the conditional guards but cannot prove real isolation/concurrency or DDL compatibility. No live migration, live MySQL, Supertest, browser E2E, accessibility automation, deployment or production data was involved. Authentication endpoints, CSRF/origin enforcement, throttling and recovery remain to be tested in later approved slices.
