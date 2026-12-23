@@ -248,6 +248,33 @@ export function createSessionService({
     });
   }
 
+  /**
+   * Best-effort lazy revocation of a live verified session whose administrator
+   * became inactive. Gated by findByTokenHash() so arbitrary invalid tokens
+   * never reach the conditional revocation UPDATE.
+   */
+  async function revokeIfInactive(tokenHash, at) {
+    if (
+      typeof repository.findByTokenHash !== "function" ||
+      typeof repository.revokeInactiveByTokenHash !== "function"
+    ) {
+      return;
+    }
+    try {
+      const existing = await repository.findByTokenHash(tokenHash);
+      if (
+        !existing ||
+        existing.revokedAt != null ||
+        existing.totpVerifiedAt == null
+      ) {
+        return;
+      }
+      await repository.revokeInactiveByTokenHash({ tokenHash, at });
+    } catch {
+      // Cleanup failure must not turn an already-denied request into a 500.
+    }
+  }
+
   /** Resolve a verified session token and conditionally extend inactivity. */
   async function resolve(token) {
     if (typeof token !== "string" || token.length === 0) {
@@ -263,6 +290,7 @@ export function createSessionService({
       inactivityCutoff,
     });
     if (row === null || row === undefined || row.totpVerifiedAt == null) {
+      await revokeIfInactive(tokenHash, at);
       return null;
     }
     if (typeof row.tokenHash === "string" && !equal(row.tokenHash, tokenHash)) {
@@ -277,6 +305,7 @@ export function createSessionService({
       inactivityCutoff,
     });
     if (touched !== true) {
+      await revokeIfInactive(tokenHash, at);
       return null;
     }
     return safeSession(row, { lastActivityAt: at });

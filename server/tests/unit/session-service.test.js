@@ -72,6 +72,10 @@ function createRepository(overrides = {}) {
       calls.push(["revokeAll", input]);
       return 1;
     },
+    revokeInactiveByTokenHash: async (input) => {
+      calls.push(["revokeInactive", input]);
+      return true;
+    },
   };
   return { repository: { ...base, ...overrides }, calls };
 }
@@ -318,7 +322,7 @@ describe("session lifecycle", () => {
   it("uses the exact inactivity cutoff and never extends absolute expiry", async () => {
     let lookup;
     let touch;
-    const { repository } = createRepository({
+    const { repository, calls } = createRepository({
       findActiveSessionByHash: async (input) => {
         lookup = input;
         return { ...sessionRow };
@@ -352,6 +356,12 @@ describe("session lifecycle", () => {
     });
     assert.equal(session.lastActivityAt.getTime(), at.getTime());
     assert.equal(session.expiresAt.getTime(), sessionRow.expiresAt.getTime());
+    assert.equal(
+      calls.some(
+        (call) => call[0] === "findByTokenHash" || call[0] === "revokeInactive",
+      ),
+      false,
+    );
   });
 
   it("does not authenticate when the conditional touch loses a race", async () => {
@@ -418,5 +428,142 @@ describe("session lifecycle", () => {
     assert.equal(serialized.includes(token), false);
     assert.equal(serialized.includes(sessionRow.tokenHash), false);
     assert.equal(serialized.includes("challenge"), false);
+  });
+});
+
+describe("inactive administrator lazy revocation", () => {
+  const token = "R".repeat(43);
+  const tokenHash = hashToken(token);
+  const liveRow = {
+    id: 9,
+    adminId: 1,
+    tokenHash,
+    totpVerifiedAt: new Date("2026-12-20T09:00:00.000Z"),
+    lastActivityAt: new Date("2026-12-20T09:30:00.000Z"),
+    expiresAt: new Date("2026-12-20T21:00:00.000Z"),
+    revokedAt: null,
+  };
+
+  it("lazily revokes a live verified session after failed resolution", async () => {
+    const events = [];
+    let revokeInput;
+    const { repository } = createRepository({
+      findActiveSessionByHash: async () => {
+        events.push("findActiveSessionByHash");
+        return null;
+      },
+      findByTokenHash: async () => {
+        events.push("findByTokenHash");
+        return { ...liveRow };
+      },
+      revokeInactiveByTokenHash: async (input) => {
+        events.push("revokeInactive");
+        revokeInput = input;
+        return true;
+      },
+    });
+    const service = createSessionService({ repository, security });
+
+    assert.equal(await service.resolve(token), null);
+    assert.deepEqual(events, [
+      "findActiveSessionByHash",
+      "findByTokenHash",
+      "revokeInactive",
+    ]);
+    assert.equal(revokeInput.tokenHash, tokenHash);
+    assert.ok(revokeInput.at instanceof Date);
+  });
+
+  it("lazily revokes after a failed activity touch", async () => {
+    const events = [];
+    const { repository } = createRepository({
+      findActiveSessionByHash: async () => {
+        events.push("findActiveSessionByHash");
+        return { ...liveRow };
+      },
+      touchActivity: async () => {
+        events.push("touchActivity");
+        return false;
+      },
+      findByTokenHash: async () => {
+        events.push("findByTokenHash");
+        return { ...liveRow };
+      },
+      revokeInactiveByTokenHash: async () => {
+        events.push("revokeInactive");
+        return true;
+      },
+    });
+    const service = createSessionService({ repository, security });
+
+    assert.equal(await service.resolve(token), null);
+    assert.deepEqual(events, [
+      "findActiveSessionByHash",
+      "touchActivity",
+      "findByTokenHash",
+      "revokeInactive",
+    ]);
+  });
+
+  it("never issues a revocation UPDATE for arbitrary invalid tokens", async () => {
+    const events = [];
+    const { repository } = createRepository({
+      findActiveSessionByHash: async () => {
+        events.push("findActiveSessionByHash");
+        return null;
+      },
+      findByTokenHash: async () => {
+        events.push("findByTokenHash");
+        return null;
+      },
+      revokeInactiveByTokenHash: async () => {
+        events.push("revokeInactive");
+        return true;
+      },
+    });
+    const service = createSessionService({ repository, security });
+
+    assert.equal(await service.resolve(token), null);
+    assert.deepEqual(events, ["findActiveSessionByHash", "findByTokenHash"]);
+  });
+
+  it("never revokes pending or already-revoked sessions", async () => {
+    for (const row of [
+      { ...liveRow, totpVerifiedAt: null },
+      { ...liveRow, revokedAt: new Date("2026-12-20T09:45:00.000Z") },
+    ]) {
+      const events = [];
+      const { repository } = createRepository({
+        findActiveSessionByHash: async () => {
+          events.push("findActiveSessionByHash");
+          return null;
+        },
+        findByTokenHash: async () => {
+          events.push("findByTokenHash");
+          return row;
+        },
+        revokeInactiveByTokenHash: async () => {
+          events.push("revokeInactive");
+          return true;
+        },
+      });
+      const service = createSessionService({ repository, security });
+
+      assert.equal(await service.resolve(token), null);
+      assert.equal(events.includes("revokeInactive"), false);
+    }
+  });
+
+  it("swallows lazy cleanup failures without converting denial into a 500", async () => {
+    const { repository } = createRepository({
+      findActiveSessionByHash: async () => null,
+      findByTokenHash: async () => ({ ...liveRow }),
+      revokeInactiveByTokenHash: async () => {
+        throw new Error("read-only replica");
+      },
+    });
+    const service = createSessionService({ repository, security });
+
+    assert.equal(await service.resolve(token), null);
   });
 });

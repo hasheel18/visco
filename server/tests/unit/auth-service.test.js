@@ -67,9 +67,11 @@ function parseTimestamp(value) {
 /** In-memory mirror of G4 admin_sessions conditional guards. */
 function createSessionRepository() {
   const rows = new Map();
+  const activeAdmins = new Set([1]);
   let nextId = 1;
   const isActive = (row, nowAt, cutoff) =>
     Boolean(row) &&
+    activeAdmins.has(row.adminId) &&
     row.revokedAt == null &&
     row.totpVerifiedAt != null &&
     parseTimestamp(row.expiresAt) > parseTimestamp(nowAt) &&
@@ -77,6 +79,7 @@ function createSessionRepository() {
 
   return {
     rows,
+    activeAdmins,
     async createPending({ adminId, tokenHash, expiresAt, lastActivityAt }) {
       const id = nextId++;
       rows.set(tokenHash, {
@@ -120,6 +123,7 @@ function createSessionRepository() {
       const row = rows.get(challengeHash);
       if (
         !row ||
+        !activeAdmins.has(row.adminId) ||
         row.adminId !== adminId ||
         row.totpVerifiedAt != null ||
         row.revokedAt != null ||
@@ -165,6 +169,20 @@ function createSessionRepository() {
         }
       }
       return count;
+    },
+    async revokeInactiveByTokenHash({ tokenHash, at }) {
+      const row = rows.get(tokenHash);
+      if (
+        !row ||
+        activeAdmins.has(row.adminId) ||
+        row.revokedAt != null ||
+        row.totpVerifiedAt == null ||
+        parseTimestamp(row.expiresAt) <= parseTimestamp(at)
+      ) {
+        return false;
+      }
+      row.revokedAt = at;
+      return true;
     },
   };
 }
@@ -828,6 +846,32 @@ describe("auth service", () => {
     assert.equal(await fixture.authService.logout({ token }), true);
     assert.equal(await fixture.sessionService.resolve(token), null);
     assert.equal(await fixture.authService.logout({ token: "" }), false);
+  });
+
+  it("denies and lazily revokes an existing session when the administrator is deactivated", async () => {
+    const fixture = await createFixture();
+    const challenge = await issuedChallenge(fixture);
+    const { token } = await fixture.authService.verifyTotp({
+      challenge,
+      code: await generateTotpCode(fixture.totpSecret),
+      ip,
+    });
+
+    fixture.sessionRepository.activeAdmins.delete(1);
+    fixture.adminRow.is_active = 0;
+    fixture.adminRow.deactivated_at = new Date();
+
+    assert.equal(await fixture.sessionService.resolve(token), null);
+    const rows = [...fixture.sessionRepository.rows.values()];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].revokedAt instanceof Date, true);
+
+    fixture.sessionRepository.activeAdmins.add(1);
+    assert.equal(await fixture.sessionService.resolve(token), null);
+    await assert.rejects(
+      () => fixture.authService.login({ email, password, ip }),
+      (error) => error.code === "INVALID_CREDENTIALS",
+    );
   });
 });
 

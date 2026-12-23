@@ -100,6 +100,9 @@ describe("admin_sessions repository", () => {
     assert.deepEqual(result, row);
     const { sql, params } = connection.calls[0];
     for (const fragment of [
+      "INNER JOIN admins a ON a.id = s.admin_id",
+      "a.is_active = 1",
+      "a.deactivated_at IS NULL",
       "revoked_at IS NULL",
       "totp_verified_at IS NOT NULL",
       "expires_at > ?",
@@ -147,6 +150,9 @@ describe("admin_sessions repository", () => {
     );
     assert.equal(sql.includes("expires_at ="), false);
     for (const fragment of [
+      "INNER JOIN admins a ON a.id = s.admin_id",
+      "a.is_active = 1",
+      "a.deactivated_at IS NULL",
       "session_token_hash = ?",
       "revoked_at IS NULL",
       "totp_verified_at IS NOT NULL",
@@ -194,6 +200,9 @@ describe("admin_sessions repository", () => {
           true,
         );
         for (const fragment of [
+          "INNER JOIN admins a ON a.id = s.admin_id",
+          "a.is_active = 1",
+          "a.deactivated_at IS NULL",
           "session_token_hash = ?",
           "revoked_at IS NULL",
           "totp_verified_at IS NOT NULL",
@@ -257,6 +266,12 @@ describe("admin_sessions repository", () => {
       ["begin", "query", "commit", "release"],
     );
     const { sql, params } = connection.calls[1];
+    assert.equal(
+      sql.includes("INNER JOIN admins a ON a.id = s.admin_id"),
+      true,
+    );
+    assert.equal(sql.includes("a.is_active = 1"), true);
+    assert.equal(sql.includes("a.deactivated_at IS NULL"), true);
     assert.equal(sql.includes("totp_verified_at IS NULL"), true);
     assert.equal(sql.includes("revoked_at IS NULL"), true);
     assert.equal(sql.includes("expires_at > ?"), true);
@@ -309,6 +324,12 @@ describe("admin_sessions repository", () => {
       true,
     );
     assert.equal(sql.includes("expires_at ="), false);
+    assert.equal(
+      sql.includes("INNER JOIN admins a ON a.id = s.admin_id"),
+      true,
+    );
+    assert.equal(sql.includes("a.is_active = 1"), true);
+    assert.equal(sql.includes("a.deactivated_at IS NULL"), true);
     assert.equal(sql.includes("totp_verified_at IS NOT NULL"), true);
     assert.deepEqual(params, [
       hashB,
@@ -354,6 +375,102 @@ describe("admin_sessions repository", () => {
         nowAt: now,
         inactivityCutoff: cutoff,
       }),
+    );
+    await assert.rejects(() =>
+      repository.revokeInactiveByTokenHash({ tokenHash: "plaintext", at: now }),
+    );
+  });
+
+  it("lazily revokes only live verified sessions of inactive administrators", async () => {
+    const connection = createConnection();
+    const repository = repositoryFor(connection);
+
+    const revoked = await repository.revokeInactiveByTokenHash({
+      tokenHash: hashA,
+      at: now,
+    });
+
+    assert.equal(revoked, true);
+    const { sql, params } = connection.calls[0];
+    for (const fragment of [
+      "INNER JOIN admins a ON a.id = s.admin_id",
+      "SET revoked_at = ?",
+      "WHERE session_token_hash = ?",
+      "s.revoked_at IS NULL",
+      "s.totp_verified_at IS NOT NULL",
+      "s.expires_at > ?",
+      "(a.is_active = 0 OR a.deactivated_at IS NOT NULL)",
+    ]) {
+      assert.equal(sql.includes(fragment), true, `missing ${fragment}`);
+    }
+    assert.deepEqual(params, [
+      "2026-12-20 10:00:00.000",
+      hashA,
+      "2026-12-20 10:00:00.000",
+    ]);
+
+    const inactiveConnection = createConnection({ affectedRows: 0 });
+    assert.equal(
+      await repositoryFor(inactiveConnection).revokeInactiveByTokenHash({
+        tokenHash: hashA,
+        at: now,
+      }),
+      false,
+    );
+  });
+
+  it("fails closed for inactive or deactivated administrators across guarded statements", async () => {
+    const empty = createConnection();
+    assert.equal(
+      await repositoryFor(empty).findActiveSessionByHash({
+        tokenHash: hashA,
+        nowAt: now,
+        inactivityCutoff: cutoff,
+      }),
+      null,
+    );
+
+    const zeroRows = createConnection({ affectedRows: 0 });
+    const repository = repositoryFor(zeroRows);
+    assert.equal(
+      await repository.touchActivity({
+        id: 9,
+        tokenHash: hashA,
+        at: now,
+        nowAt: now,
+        inactivityCutoff: cutoff,
+      }),
+      false,
+    );
+    assert.equal(
+      await repository.consumeChallengeAndAuthenticate({
+        challengeHash: hashA,
+        sessionHash: hashB,
+        adminId: 3,
+        totpVerifiedAt: now,
+        lastActivityAt: now,
+        expiresAt: expires,
+        nowAt: now,
+      }),
+      false,
+    );
+    assert.equal(
+      await repository.rotate({
+        id: 9,
+        oldHash: hashA,
+        newHash: hashB,
+        at: now,
+        nowAt: now,
+      }),
+      false,
+    );
+    assert.equal(
+      zeroRows.calls.some((call) => call.kind === "rollback"),
+      false,
+    );
+    assert.equal(
+      zeroRows.calls.filter((call) => call.kind === "commit").length,
+      2,
     );
   });
 });

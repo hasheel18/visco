@@ -83,15 +83,18 @@ export function createAdminSessionsRepository({
     inactivityCutoff,
   }) {
     const [row] = await query(
-      `SELECT id, admin_id AS adminId, session_token_hash AS tokenHash,
+      `SELECT s.id, admin_id AS adminId, session_token_hash AS tokenHash,
               expires_at AS expiresAt, last_activity_at AS lastActivityAt,
               totp_verified_at AS totpVerifiedAt
-         FROM admin_sessions
+         FROM admin_sessions s
+        INNER JOIN admins a ON a.id = s.admin_id
         WHERE session_token_hash = ?
           AND revoked_at IS NULL
           AND totp_verified_at IS NOT NULL
           AND expires_at > ?
           AND last_activity_at >= ?
+          AND a.is_active = 1
+          AND a.deactivated_at IS NULL
         LIMIT 1`,
       [
         requireTokenHash(tokenHash),
@@ -104,14 +107,17 @@ export function createAdminSessionsRepository({
 
   async function touchActivity({ id, tokenHash, at, nowAt, inactivityCutoff }) {
     const result = await query(
-      `UPDATE admin_sessions
+      `UPDATE admin_sessions s
+          INNER JOIN admins a ON a.id = s.admin_id
           SET last_activity_at = GREATEST(last_activity_at, ?)
-        WHERE id = ?
+        WHERE s.id = ?
           AND session_token_hash = ?
           AND revoked_at IS NULL
           AND totp_verified_at IS NOT NULL
           AND expires_at > ?
-          AND last_activity_at >= ?`,
+          AND last_activity_at >= ?
+          AND a.is_active = 1
+          AND a.deactivated_at IS NULL`,
       [
         toUtcString(at),
         id,
@@ -136,14 +142,17 @@ export function createAdminSessionsRepository({
     requireTokenHash(sessionHash);
     return transaction(async (activeConnection) => {
       const [result] = await activeConnection.query(
-        `UPDATE admin_sessions
+        `UPDATE admin_sessions s
+            INNER JOIN admins a ON a.id = s.admin_id
             SET session_token_hash = ?, totp_verified_at = ?,
                 last_activity_at = ?, expires_at = ?
           WHERE session_token_hash = ?
             AND admin_id = ?
             AND totp_verified_at IS NULL
             AND revoked_at IS NULL
-            AND expires_at > ?`,
+            AND expires_at > ?
+            AND a.is_active = 1
+            AND a.deactivated_at IS NULL`,
         [
           sessionHash,
           toUtcString(totpVerifiedAt),
@@ -163,13 +172,16 @@ export function createAdminSessionsRepository({
     requireTokenHash(newHash);
     return transaction(async (activeConnection) => {
       const [result] = await activeConnection.query(
-        `UPDATE admin_sessions
+        `UPDATE admin_sessions s
+            INNER JOIN admins a ON a.id = s.admin_id
             SET session_token_hash = ?, last_activity_at = ?
-          WHERE id = ?
+          WHERE s.id = ?
             AND session_token_hash = ?
             AND revoked_at IS NULL
             AND totp_verified_at IS NOT NULL
-            AND expires_at > ?`,
+            AND expires_at > ?
+            AND a.is_active = 1
+            AND a.deactivated_at IS NULL`,
         [newHash, toUtcString(at), id, oldHash, toUtcString(nowAt)],
       );
       return result.affectedRows === 1;
@@ -196,6 +208,25 @@ export function createAdminSessionsRepository({
     return result.affectedRows;
   }
 
+  /**
+   * Lazy revocation on inactive-admin detection. The caller gates this with
+   * findByTokenHash() so arbitrary invalid tokens never reach this UPDATE.
+   */
+  async function revokeInactiveByTokenHash({ tokenHash, at }) {
+    const result = await query(
+      `UPDATE admin_sessions s
+          INNER JOIN admins a ON a.id = s.admin_id
+          SET revoked_at = ?
+        WHERE session_token_hash = ?
+          AND s.revoked_at IS NULL
+          AND s.totp_verified_at IS NOT NULL
+          AND s.expires_at > ?
+          AND (a.is_active = 0 OR a.deactivated_at IS NOT NULL)`,
+      [toUtcString(at), requireTokenHash(tokenHash), toUtcString(at)],
+    );
+    return result.affectedRows === 1;
+  }
+
   return Object.freeze({
     createPending,
     findByTokenHash,
@@ -205,5 +236,6 @@ export function createAdminSessionsRepository({
     rotate,
     revoke,
     revokeAllForAdmin,
+    revokeInactiveByTokenHash,
   });
 }

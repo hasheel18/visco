@@ -51,9 +51,11 @@ function parseTimestamp(value) {
 /** In-memory mirror of G4 admin_sessions conditional guards. */
 function createSessionRepository() {
   const rows = new Map();
+  const activeAdmins = new Set([1]);
   let nextId = 1;
   const isActive = (row, nowAt, cutoff) =>
     Boolean(row) &&
+    activeAdmins.has(row.adminId) &&
     row.revokedAt == null &&
     row.totpVerifiedAt != null &&
     parseTimestamp(row.expiresAt) > parseTimestamp(nowAt) &&
@@ -61,6 +63,7 @@ function createSessionRepository() {
 
   return {
     rows,
+    activeAdmins,
     async createPending({ adminId, tokenHash, expiresAt, lastActivityAt }) {
       const id = nextId++;
       rows.set(tokenHash, {
@@ -104,6 +107,7 @@ function createSessionRepository() {
       const row = rows.get(challengeHash);
       if (
         !row ||
+        !activeAdmins.has(row.adminId) ||
         row.adminId !== adminId ||
         row.totpVerifiedAt != null ||
         row.revokedAt != null ||
@@ -149,6 +153,20 @@ function createSessionRepository() {
         }
       }
       return count;
+    },
+    async revokeInactiveByTokenHash({ tokenHash, at }) {
+      const row = rows.get(tokenHash);
+      if (
+        !row ||
+        activeAdmins.has(row.adminId) ||
+        row.revokedAt != null ||
+        row.totpVerifiedAt == null ||
+        parseTimestamp(row.expiresAt) <= parseTimestamp(at)
+      ) {
+        return false;
+      }
+      row.revokedAt = at;
+      return true;
     },
   };
 }
@@ -915,6 +933,84 @@ describe("full authentication lifecycle", () => {
         true,
       );
       assert.equal(response.csrf, null);
+    });
+  });
+
+  it("invalidates and lazily revokes an authenticated session on administrator deactivation", async () => {
+    const fixture = await createFixture();
+    await withApp(fixture, async ({ baseUrl }) => {
+      const anon = await request(baseUrl, { originHeader: null });
+      const login = await request(baseUrl, {
+        method: "POST",
+        path: "/api/v1/auth/login",
+        body: { email, password },
+        originHeader: origin,
+        cookie: `${csrfCookieName}=${anon.csrf.token}`,
+        token: anon.csrf.token,
+      });
+      const verified = await request(baseUrl, {
+        method: "POST",
+        path: "/api/v1/auth/totp-verify",
+        body: {
+          challenge: login.body.challenge,
+          code: await generateTotpCode(fixture.totpSecret),
+        },
+        originHeader: origin,
+        cookie: `${csrfCookieName}=${login.csrf.token}`,
+        token: login.csrf.token,
+      });
+      assert.equal(verified.response.status, 200);
+      const sessionCookie = verified.cookies
+        .find((value) =>
+          new RegExp(`^${sessionCookieName}=[A-Za-z0-9]`).test(value),
+        )
+        .split(";")[0];
+      const sessionCsrf = `${csrfCookieName}=${verified.csrf.token}`;
+
+      // Deactivate the administrator while a verified session exists.
+      fixture.repositories.sessionRepository.activeAdmins.delete(1);
+      fixture.adminRow.is_active = 0;
+      fixture.adminRow.deactivated_at = new Date();
+
+      const denied = await request(baseUrl, {
+        cookie: `${sessionCookie}; ${sessionCsrf}`,
+      });
+      assert.equal(denied.response.status, 200);
+      assert.equal(denied.body.authenticated, false);
+      assert.equal(denied.body.session, null);
+      assert.equal(
+        denied.cookies.some((value) =>
+          new RegExp(`^${sessionCookieName}=;.*Max-Age=0`).test(value),
+        ),
+        true,
+      );
+      assert.equal(
+        [...fixture.repositories.sessionRepository.rows.values()][0]
+          .revokedAt instanceof Date,
+        true,
+      );
+
+      // Session-bound CSRF token is now rejected (anon binding expected).
+      const staleCsrfPost = await request(baseUrl, {
+        method: "POST",
+        path: "/api/v1/auth/logout",
+        body: {},
+        originHeader: origin,
+        cookie: `${sessionCookie}; ${sessionCsrf}`,
+        token: verified.csrf.token,
+      });
+      assert.equal(staleCsrfPost.response.status, 403);
+      assert.equal(staleCsrfPost.body.error.code, "CSRF_INVALID");
+      assert.equal(staleCsrfPost.csrf, null);
+
+      // Reactivation must not resurrect the lazily revoked session.
+      fixture.repositories.sessionRepository.activeAdmins.add(1);
+      fixture.adminRow.is_active = 1;
+      fixture.adminRow.deactivated_at = null;
+      const afterReactivation = await request(baseUrl, {
+        cookie: `${sessionCookie}; ${csrfCookieName}=${denied.csrf.token}`,
+      });
+      assert.equal(afterReactivation.body.authenticated, false);
     });
   });
 });

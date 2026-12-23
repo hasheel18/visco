@@ -34,9 +34,11 @@ function parseTimestamp(value) {
 /** In-memory repository that applies the same conditional guards as the SQL. */
 function createFakeRepository() {
   const rows = new Map();
+  const activeAdmins = new Set([1]);
   let nextId = 1;
   const isActive = (row, nowAt, cutoff) =>
     Boolean(row) &&
+    activeAdmins.has(row.adminId) &&
     row.revokedAt == null &&
     row.totpVerifiedAt != null &&
     parseTimestamp(row.expiresAt) > parseTimestamp(nowAt) &&
@@ -44,6 +46,7 @@ function createFakeRepository() {
 
   return {
     rows,
+    activeAdmins,
     async createPending({ adminId, tokenHash, expiresAt, lastActivityAt }) {
       const id = nextId++;
       rows.set(tokenHash, {
@@ -87,6 +90,7 @@ function createFakeRepository() {
       const row = rows.get(challengeHash);
       if (
         !row ||
+        !activeAdmins.has(row.adminId) ||
         row.adminId !== adminId ||
         row.totpVerifiedAt != null ||
         row.revokedAt != null ||
@@ -134,6 +138,20 @@ function createFakeRepository() {
         }
       }
       return count;
+    },
+    async revokeInactiveByTokenHash({ tokenHash, at }) {
+      const row = rows.get(tokenHash);
+      if (
+        !row ||
+        activeAdmins.has(row.adminId) ||
+        row.revokedAt != null ||
+        row.totpVerifiedAt == null ||
+        parseTimestamp(row.expiresAt) <= parseTimestamp(at)
+      ) {
+        return false;
+      }
+      row.revokedAt = at;
+      return true;
     },
   };
 }
@@ -399,6 +417,53 @@ describe("session integration without a live database", () => {
         server.close((error) => (error ? reject(error) : resolve()));
       });
     }
+  });
+
+  it("revalidates active admin status, clears the cookie and lazily revokes on deactivation", async () => {
+    const fixture = createFixture();
+    const { result } = await authenticate(fixture);
+
+    await withSessionServer(fixture, async ({ baseUrl }) => {
+      assert.equal(
+        (await probe(baseUrl, cookieFor(result.token))).body.authenticated,
+        true,
+      );
+
+      fixture.repository.activeAdmins.delete(1);
+      const denied = await probe(baseUrl, cookieFor(result.token));
+      assert.equal(denied.body.authenticated, false);
+      assert.equal(denied.body.session, null);
+      assert.match(denied.response.headers.get("set-cookie"), /Max-Age=0/);
+
+      const rows = [...fixture.repository.rows.values()];
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].revokedAt instanceof Date, true);
+
+      // Reactivation must not resurrect the lazily revoked session.
+      fixture.repository.activeAdmins.add(1);
+      assert.equal(
+        (await probe(baseUrl, cookieFor(result.token))).body.authenticated,
+        false,
+      );
+    });
+  });
+
+  it("preserves pending challenges and ignores arbitrary tokens during lazy revocation", async () => {
+    const fixture = createFixture();
+    const issued = await fixture.service.issuePendingChallenge({
+      admin: fixture.admin,
+    });
+    fixture.repository.activeAdmins.delete(1);
+
+    await withSessionServer(fixture, async ({ baseUrl }) => {
+      const pending = await probe(baseUrl, cookieFor(issued.challenge));
+      assert.equal(pending.body.authenticated, false);
+      assert.equal([...fixture.repository.rows.values()][0].revokedAt, null);
+
+      const invalid = await probe(baseUrl, cookieFor("X".repeat(43)));
+      assert.equal(invalid.body.authenticated, false);
+      assert.equal([...fixture.repository.rows.values()][0].revokedAt, null);
+    });
   });
 });
 
