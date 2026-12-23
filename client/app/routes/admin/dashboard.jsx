@@ -1,41 +1,40 @@
-import { Link } from "react-router";
+import { Link, useOutletContext } from "react-router";
 
 export function meta() {
   return [
-    { title: "Visco — Admin foundation verification" },
+    { title: "Visco — Admin dashboard" },
     { name: "robots", content: "noindex, nofollow" },
   ];
 }
 
-export async function clientLoader() {
-  return {
-    status: "ADMIN_CLIENT_VERIFICATION_READY",
-    source: "synthetic",
-  };
-}
+export default function Dashboard() {
+  const { session } = useOutletContext();
 
-clientLoader.hydrate = true;
-
-export function HydrateFallback() {
-  return (
-    <section aria-live="polite" className="text-slate-600">
-      <p>ADMIN_FALLBACK_VERIFICATION</p>
-    </section>
-  );
-}
-
-export default function Dashboard({ loaderData }) {
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Admin foundation verification</h1>
-      <p className="text-slate-700">{loaderData.status}</p>
-      <p className="text-sm text-slate-600">
-        Client-rendered verification data ({loaderData.source}). No API,
-        database or stored credentials are accessed.
+      <h1 className="text-2xl font-semibold">Admin dashboard</h1>
+      <p className="text-sm text-slate-700">
+        Signed in with a verified TOTP session. Server-side session state is
+        active.
       </p>
-      <p className="text-sm">
+      <dl className="grid gap-2 rounded border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="font-medium text-slate-600">Administrator ID</dt>
+          <dd>{session?.adminId ?? "—"}</dd>
+        </div>
+        <div>
+          <dt className="font-medium text-slate-600">Session expires</dt>
+          <dd>
+            {session?.expiresAt
+              ? new Date(session.expiresAt).toLocaleString()
+              : "—"}
+          </dd>
+        </div>
+      </dl>
+      <p className="text-sm text-slate-600">
+        Equipment and inventory management are planned for upcoming milestones.{" "}
         <Link to="/" className="underline">
-          Return to public verification
+          View public site
         </Link>
       </p>
     </section>

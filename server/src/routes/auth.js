@@ -10,5 +10,7 @@ export function createAuthRouter({ controller }) {
   router.post("/login", controller.login);
   router.post("/totp-verify", controller.verifyTotp);
   router.post("/logout", controller.logout);
+  router.post("/enrollment/start", controller.enrollmentStart);
+  router.post("/enrollment/verify", controller.enrollmentVerify);
   return router;
 }

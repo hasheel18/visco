@@ -73,3 +73,54 @@ export function validateLogout(body) {
   requireObject(body, []);
   return Object.freeze({});
 }
+
+export function validateEnrollmentStart(body) {
+  const value = requireObject(body, ["token", "email", "password"]);
+  if (
+    typeof value.token !== "string" ||
+    value.token.length < 16 ||
+    value.token.length > 512 ||
+    !/^[A-Za-z0-9._~-]+$/.test(value.token) ||
+    typeof value.email !== "string" ||
+    value.email.length > maxEmailLength ||
+    typeof value.password !== "string" ||
+    value.password.length === 0 ||
+    value.password.length > maxPasswordLength
+  ) {
+    throw new ValidationError(
+      "VALIDATION_ERROR",
+      "Enrollment request is invalid.",
+    );
+  }
+  let email;
+  try {
+    email = normalizeEmail(value.email);
+  } catch {
+    throw new ValidationError(
+      "VALIDATION_ERROR",
+      "Enrollment request is invalid.",
+    );
+  }
+  return Object.freeze({ token: value.token, email, password: value.password });
+}
+
+export function validateEnrollmentVerify(body) {
+  const value = requireObject(body, ["confirmChallenge", "code"]);
+  if (
+    typeof value.confirmChallenge !== "string" ||
+    value.confirmChallenge.length < 16 ||
+    value.confirmChallenge.length > maxChallengeLength ||
+    !challengePattern.test(value.confirmChallenge) ||
+    typeof value.code !== "string" ||
+    !totpCodePattern.test(value.code)
+  ) {
+    throw new ValidationError(
+      "VALIDATION_ERROR",
+      "Enrollment verification request is invalid.",
+    );
+  }
+  return Object.freeze({
+    confirmChallenge: value.confirmChallenge,
+    code: value.code,
+  });
+}

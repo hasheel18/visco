@@ -37,6 +37,14 @@ export function createAdminSessionsRepository({
     return rows;
   }
 
+  async function execute(sql, params, connection = null) {
+    if (connection) {
+      const [result] = await connection.query(sql, params);
+      return result;
+    }
+    return query(sql, params);
+  }
+
   function transaction(callback) {
     return withTransaction(callback, config, {
       getConnection: injectedConnection
@@ -50,22 +58,24 @@ export function createAdminSessionsRepository({
     tokenHash,
     expiresAt,
     lastActivityAt,
+    connection = null,
   }) {
     requireTokenHash(tokenHash);
     if (!Number.isSafeInteger(adminId) || adminId < 1) {
       throw new Error("Admin identifier is invalid.");
     }
-    const result = await query(
+    const result = await execute(
       `INSERT INTO admin_sessions
          (admin_id, session_token_hash, expires_at, last_activity_at, totp_verified_at, revoked_at)
        VALUES (?, ?, ?, ?, NULL, NULL)`,
       [adminId, tokenHash, toUtcString(expiresAt), toUtcString(lastActivityAt)],
+      connection,
     );
     return Number(result.insertId);
   }
 
-  async function findByTokenHash(tokenHash) {
-    const [row] = await query(
+  async function findByTokenHash(tokenHash, connection = null) {
+    const [row] = await execute(
       `SELECT id, admin_id AS adminId, session_token_hash AS tokenHash,
               expires_at AS expiresAt, last_activity_at AS lastActivityAt,
               totp_verified_at AS totpVerifiedAt, revoked_at AS revokedAt
@@ -73,6 +83,7 @@ export function createAdminSessionsRepository({
         WHERE session_token_hash = ?
         LIMIT 1`,
       [requireTokenHash(tokenHash)],
+      connection,
     );
     return row ?? null;
   }
@@ -227,8 +238,29 @@ export function createAdminSessionsRepository({
     return result.affectedRows === 1;
   }
 
+  async function consumePendingByHash({
+    tokenHash,
+    adminId,
+    at,
+    connection = null,
+  }) {
+    const result = await execute(
+      `UPDATE admin_sessions
+          SET revoked_at = ?
+        WHERE session_token_hash = ?
+          AND admin_id = ?
+          AND totp_verified_at IS NULL
+          AND revoked_at IS NULL
+          AND expires_at > ?`,
+      [toUtcString(at), requireTokenHash(tokenHash), adminId, toUtcString(at)],
+      connection,
+    );
+    return result.affectedRows === 1;
+  }
+
   return Object.freeze({
     createPending,
+    consumePendingByHash,
     findByTokenHash,
     findActiveSessionByHash,
     touchActivity,

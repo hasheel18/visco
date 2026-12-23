@@ -9,6 +9,7 @@ import { createAdminsRepository } from "../repositories/admins.js";
 import { createAuthLoginAttemptsRepository } from "../repositories/auth-login-attempts.js";
 import { createAuthRouter } from "../routes/auth.js";
 import { createAuthService } from "../services/auth-service.js";
+import { createAdminEnrollmentService } from "../services/admin-enrollment-service.js";
 import { createAuthThrottle } from "../services/auth-throttle.js";
 import { createSessionService } from "../services/session-service.js";
 
@@ -50,7 +51,11 @@ export function loadAuthEnabled(env = process.env) {
  * object is shared so G2's defensive key copies stay consistent. Pool creation
  * remains lazy inside dbPool and no connectivity check is performed here.
  */
-export function createAuthStack({ env = process.env, repositories = {} } = {}) {
+export function createAuthStack({
+  env = process.env,
+  repositories = {},
+  transaction = null,
+} = {}) {
   const dbConfig = loadDbConfig(env);
   const security = loadSecurityConfig(env);
 
@@ -92,9 +97,24 @@ export function createAuthStack({ env = process.env, repositories = {} } = {}) {
     sessionService,
     security,
   });
+  const enrollmentSupported =
+    typeof adminsRepository.findAnyById === "function" &&
+    typeof adminsRepository.savePendingTotpSecret === "function" &&
+    typeof adminsRepository.confirmTotpEnrollment === "function" &&
+    typeof sessionRepository.consumePendingByHash === "function" &&
+    typeof sessionRepository.findByTokenHash === "function";
+  const enrollmentService = enrollmentSupported
+    ? createAdminEnrollmentService({
+        adminsRepository,
+        sessionRepository,
+        security,
+        transaction,
+      })
+    : null;
   const controller = createAuthController({
     csrf,
     authService,
+    enrollmentService,
     security,
   });
   const authRouter = createAuthRouter({ controller });

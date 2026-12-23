@@ -9,6 +9,8 @@ import { AuthError } from "../services/auth-service.js";
 import { ThrottleError } from "../services/auth-throttle.js";
 import { SessionError } from "../services/session-service.js";
 import {
+  validateEnrollmentStart,
+  validateEnrollmentVerify,
   validateLogin,
   validateLogout,
   validateTotp,
@@ -112,6 +114,7 @@ function sendError(response, error) {
 export function createAuthController({
   csrf,
   authService,
+  enrollmentService = null,
   security,
   cookieOptions = null,
 } = {}) {
@@ -202,6 +205,44 @@ export function createAuthController({
           session: null,
           csrfToken,
         });
+      } catch (error) {
+        csrf.rotate(response, null);
+        return sendError(response, error);
+      }
+    },
+
+    async enrollmentStart(request, response) {
+      try {
+        if (!enrollmentService) {
+          throw new AuthError(
+            "ENROLLMENT_UNAVAILABLE",
+            404,
+            "Enrollment is not available.",
+          );
+        }
+        const input = validateEnrollmentStart(request.body);
+        const result = await enrollmentService.start(input);
+        const csrfToken = csrf.rotate(response, null);
+        return response.status(200).json({ ...result, csrfToken });
+      } catch (error) {
+        csrf.rotate(response, null);
+        return sendError(response, error);
+      }
+    },
+
+    async enrollmentVerify(request, response) {
+      try {
+        if (!enrollmentService) {
+          throw new AuthError(
+            "ENROLLMENT_UNAVAILABLE",
+            404,
+            "Enrollment is not available.",
+          );
+        }
+        const input = validateEnrollmentVerify(request.body);
+        const result = await enrollmentService.complete(input);
+        const csrfToken = csrf.rotate(response, null);
+        return response.status(200).json({ ...result, csrfToken });
       } catch (error) {
         csrf.rotate(response, null);
         return sendError(response, error);

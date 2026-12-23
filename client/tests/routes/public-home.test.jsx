@@ -8,10 +8,11 @@ import Dashboard from "../../app/routes/admin/dashboard.jsx";
 import Home, { loader, meta } from "../../app/routes/public/home.jsx";
 
 // createRoutesStub does not execute a stub route's clientLoader, so the admin
-// route receives equivalent synthetic data through a loader for rendering.
+// route receives equivalent synthetic session data through a loader.
 const adminLoader = () => ({
-  status: "ADMIN_CLIENT_VERIFICATION_READY",
-  source: "synthetic",
+  authenticated: false,
+  session: null,
+  csrfToken: "synthetic-csrf",
 });
 
 function createAppStub() {
@@ -23,7 +24,10 @@ function createAppStub() {
     {
       path: "admin",
       Component: AdminLayout,
-      children: [{ index: true, Component: Dashboard, loader: adminLoader }],
+      children: [
+        { index: true, Component: Dashboard, loader: adminLoader },
+        { path: "login", Component: () => <h1>Admin sign in</h1> },
+      ],
     },
   ]);
 }
@@ -50,7 +54,7 @@ test("public home renders verification data and navigation", async () => {
   ).toBeInTheDocument();
 });
 
-test("public home navigation opens the admin placeholder", async () => {
+test("public home navigation to admin redirects unauthenticated users to sign in", async () => {
   const user = userEvent.setup();
   const Stub = createAppStub();
   render(<Stub initialEntries={["/"]} />);
@@ -63,11 +67,8 @@ test("public home navigation opens the admin placeholder", async () => {
 
   expect(
     await screen.findByRole("heading", {
-      name: /admin foundation verification/i,
+      name: /admin sign in/i,
     }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText("ADMIN_CLIENT_VERIFICATION_READY"),
   ).toBeInTheDocument();
 });
 
