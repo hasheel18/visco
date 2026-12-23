@@ -23,6 +23,8 @@ export function createApp({
   build = null,
   security = loadSecurityConfig(),
   session = null,
+  csrf = null,
+  authRouter = null,
 }) {
   const app = express();
   app.disable("x-powered-by");
@@ -36,11 +38,17 @@ export function createApp({
     app.use(session);
   }
 
+  // CSRF runs before express.json so invalid Content-Type returns our safe
+  // 403 CONTENT_TYPE_INVALID instead of Express 5's generic 415.
+  if (typeof csrf === "function") {
+    app.use("/api/v1/auth", csrf);
+  }
+
   // Scoped to /api so React Router actions keep their raw request stream.
   app.use("/api", express.json({ limit: config.jsonBodyLimit }));
 
   const healthController = createHealthController(config);
-  app.use("/api", createApiRouter({ healthController }));
+  app.use("/api", createApiRouter({ healthController, authRouter }));
   app.use("/api", apiNotFoundHandler);
 
   if (build) {

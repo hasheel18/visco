@@ -24,11 +24,32 @@ The frontend has an independent npm manifest (`client/package.json` + lockfile);
 
 ### Implemented Express foundation (Step 09)
 
-Development uses two loopback servers: Vite/React Router at `127.0.0.1:5173` and Express at `127.0.0.1:3001`; Vite proxies `/api` to Express and preserves HMR. Production uses one Express process from the repository root: `/api` is mounted first, then `client/build/client` static assets, then the React Router catch-all from `client/build/server/index.js` through `@react-router/express`. Build paths are resolved absolutely from `server/src/config/`, so the Windows-style relative `assetsBuildDirectory` in the build manifest does not depend on the working directory. `GET /api/health` is a liveness-only JSON endpoint; future business APIs use `/api/v1/...`. No CORS, authentication, MySQL or business endpoints were added, and the admin route remains the unauthenticated client-oriented placeholder.
+Development uses two loopback servers: Vite/React Router at `127.0.0.1:5173` and Express at `127.0.0.1:3001`; Vite proxies `/api` to Express and preserves HMR. Production uses one Express process from the repository root: `/api` is mounted first, then `client/build/client` static assets, then the React Router catch-all from `client/build/server/index.js` through `@react-router/express`. Build paths are resolved absolutely from `server/src/config/`, so the Windows-style relative `assetsBuildDirectory` in the build manifest does not depend on the working directory. `GET /api/health` is a liveness-only JSON endpoint; authentication endpoints are mounted under `/api/v1/auth` when `AUTH_ENABLED=true`, and future business APIs use `/api/v1/...`. No CORS or business endpoints were added, and the admin route remains the unauthenticated client-oriented placeholder pending a UI slice.
 
 Two physical `react-router@8.5.3` copies exist (`client/node_modules` and `server/node_modules`) because the manifests are independent. Both resolve to version 8.5.3, and development and production smoke tests rendered public SSR and admin hydration assets without module-resolution failure; this reduces but does not eliminate the duplicate-instance risk. Hosting, deployment topology and full production readiness remain undecided or unverified.
 
-Implemented server structure: `app.js` (middleware and mount order), `server.js` (startup and graceful shutdown), `config` (validated environment settings), `routes` and `controllers` (HTTP translation), and `middleware` (JSON 404 and centralized errors). `services`, `repositories` and `validators` remain approved empty placeholders for later slices. The `db` directory was implemented in Step 10 (see below). Controllers translate HTTP; services will enforce business rules; repositories will execute parameterized SQL. Transactions will protect inventory, maintenance, financial integration and audit writes. Media operations will require compensating cleanup when database writes fail.
+Implemented server structure: `app.js` (middleware and mount order), `server.js` (startup and graceful shutdown), `config` (validated environment settings and authentication composition), `routes` and `controllers` (HTTP translation, including `/api/v1/auth`), `middleware` (session, CSRF, JSON 404 and centralized errors), `services` and `repositories` (authentication services, throttling, parameterized admin/session/attempt SQL), and `validators` (strict auth payload validation). Inventory, maintenance, financial, recovery, admin management and audit modules remain future slices. The `db` directory was implemented in Step 10 (see below). Controllers translate HTTP; services enforce business rules; repositories execute parameterized SQL. Transactions will protect inventory, maintenance, financial integration and audit writes. Media operations will require compensating cleanup when database writes fail.
+
+### Implemented authentication composition (Milestone 02 G5-A–G5-C)
+
+`server/src/config/auth.js` owns authentication composition. `loadAuthEnabled(env)` defaults to `false` in development/test (health-only startup) and requires explicit `AUTH_ENABLED=true` in production, failing closed before `loadServerBuild()` or `app.listen()`. When enabled, `createAuthStack({ env, repositories = {} })` loads `loadDbConfig(env)` and `loadSecurityConfig(env)` once, requires all three 32-byte keys (`TOTP_ENCRYPTION_KEY`, `CHALLENGE_KEY`, `THROTTLE_KEY`) in every environment, and passes the same frozen `security` object to every component. `repositories.adminsRepository`, `attemptsRepository` and `sessionRepository` can be injected for synthetic integration tests; otherwise real repositories are constructed with `{ config: dbConfig }`. `dbConfig` and key material never reach `app.locals.config` (which remains the non-secret `loadConfig()` output); only `app.locals.publicOrigin` is exposed.
+
+```mermaid
+flowchart TD
+  S[server.js startServer] --> E{AUTH_ENABLED}
+  E -- false (dev/test) --> H[createApp health-only]
+  E -- true or production --> C[createAuthStack: loadDbConfig + loadSecurityConfig + 3 keys]
+  C --> R[G5-A/G4 repositories using lazy dbPool singleton]
+  C --> T[G5-A auth-throttle]
+  C --> SS[G4 session service and middleware]
+  C --> CS[G5-B CSRF, auth service, controller, router]
+  H --> A[createApp middleware order]
+  SS --> A
+  CS --> A
+  A --> O[trust proxy -> session -> CSRF on /api/v1/auth -> express.json -> API/auth router -> 404/SSR/errors]
+```
+
+In `createApp()`, request order is: trust proxy (`security.trustProxy`) → optional G4 session middleware → optional G5-B CSRF middleware scoped to `/api/v1/auth` **before** `express.json()` (so invalid Content-Type returns `403 CONTENT_TYPE_INVALID` rather than Express 415) → `/api` JSON parser → `createApiRouter({ healthController, authRouter })` (`GET /health`, `/v1/auth/*`) → `/api` JSON 404 → static assets and React Router SSR → `errorHandler`. Callers omitting `session`, `csrf` and `authRouter` remain backward compatible. `server.js` shutdown continues to await `dbPool.closePool()`; there is no startup database ping and no second pool.
 
 ### Implemented MySQL database foundation (Step 10)
 

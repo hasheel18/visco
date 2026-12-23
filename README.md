@@ -2,7 +2,7 @@
 
 Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 closure documented in Step 12 Group C; documentation closure prepared in the working tree; integration pending review and approval. Milestone 02 — Authentication is next and not started. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; CI was added in Step 11 Group 4 — PR #9 (`5a8a171`) merged it and PR #10 (`f04b9f7`) completed Group 4 by moving Gitleaks after checkout (PR #10 is not the Group C closure PR). Both revisions passed GitHub Actions: PR #9 run `50372773068` and PR #10 head check `155744129307` / `main` run `50475103887` (all 15 steps, Gitleaks step 3 before Node.js setup). Supertest API tests and browser E2E are not implemented. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
+> **Status:** Milestone 01 closure documented in Step 12 Group C; documentation closure prepared in the working tree; integration pending review and approval. Milestone 02 — Authentication G1–G5-C (session/TOTP foundation, repositories, persistent throttling, `/api/v1/auth` endpoints, CSRF/Origin/Fetch Metadata protection, production composition, integration tests and documentation) is implemented on `integration/m2-1` and verified locally with 244 passing server tests; recovery, admin management, first-admin CLI and audit foundation remain pending, so Milestone 02 is not closed. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; CI was added in Step 11 Group 4 — PR #9 (`5a8a171`) merged it and PR #10 (`f04b9f7`) completed Group 4 by moving Gitleaks after checkout (PR #10 is not the Group C closure PR). Both revisions passed GitHub Actions: PR #9 run `50372773068` and PR #10 head check `155744129307` / `main` run `50475103887` (all 15 steps, Gitleaks step 3 before Node.js setup). Supertest API tests and browser E2E are not implemented. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -44,14 +44,14 @@ All admin capabilities are planned requirements; the current `/admin` route is a
 | React + Vite | Component UI and build tooling | Frontend foundation implemented with pinned dependencies |
 | React Router framework mode | Routing, public SSR and client-oriented admin rendering | Implemented with configuration-based routes |
 | Tailwind CSS | Responsive utility styling | Implemented with v4 Vite plugin and explicit source detection |
-| Node.js + Express | HTTP API foundation, static assets and React Router SSR host | Implemented in Step 09 with Express 5; `GET /api/health` only |
-| MySQL + mysql2 | Relational data, parameterized SQL and transactions | Foundation implemented in Step 10: lazy pool, validated config, migration runner and 24-table initial schema; no business repositories or endpoints yet |
+| Node.js + Express | HTTP API, static assets and React Router SSR host | Express 5 foundation plus `/api/health` and `/api/v1/auth` (session/TOTP login, logout, CSRF); no business endpoints yet |
+| MySQL + mysql2 | Relational data, parameterized SQL and transactions | Lazy pool, validated config, migration runner, 24-table initial schema and auth migrations `0002`/`0003`; auth repositories use parameterized SQL; no live MySQL execution yet |
 | Git + GitHub | Version control and review | In use; branch-protection configuration reviewed, individual restrictions untested |
 | GitHub Actions | CI verification on pull requests and pushes to `main` | Implemented in Step 11 Group 4 (PR #9); required status checks not confirmed as enforced |
 | OpenCode | Supervised AI development assistant under a free-only model policy | In use |
 | Cloudinary, Motion, Lucide React, Recharts | Proposed media, animation, icons and charts | Proposed; not adopted |
 | React Hook Form, Zod, Nodemailer | Proposed forms, validation and SMTP | Proposed; not adopted |
-| express-session, Argon2id, otplib, qrcode, Helmet | Proposed authentication/security libraries | Proposed; not adopted |
+| Argon2id (`@node-rs/argon2`), otplib, qrcode | Password hashing, TOTP and enrollment QR | Implemented in G3/G5-B; custom MySQL-backed sessions (no `express-session`); Helmet/CSP proposed, not adopted |
 | Vitest 5.1.2, React Testing Library 16.3.3, jsdom 29.1.1 | Frontend unit/component tests | Implemented in Step 11 Group 2 (6 tests passing) |
 | ESLint 9.39.5, Prettier 3.10.3 | Root-only lint and format gates | Implemented in Step 11 Group 3; client/server manifests unchanged |
 | Supertest, Playwright | Proposed API integration and browser E2E | Deferred to later Step 11 groups |
@@ -64,7 +64,7 @@ Exact installed client and server versions, their responsibilities and packaging
 The target is a three-tier modular monolith in one repository:
 
 - One React application with separate public and admin layout trees; public pages are server-rendered for discoverability.
-- An Express REST API foundation for HTTP concerns, `/api/health`, static assets and React Router SSR; authentication, permissions, validation and stock calculations remain future work.
+- An Express REST API for HTTP concerns, `/api/health`, `/api/v1/auth` (session/TOTP login, logout, CSRF, persistent throttling), static assets and React Router SSR; business authorization, stock calculations and recovery/admin management remain future work.
 - Layered backend boundaries: routes and controllers translate HTTP, services own business rules and transactions, repositories own parameterized SQL, and middleware and validators handle cross-cutting checks.
 - MySQL for relational data; public media through a provider and private attachments through authenticated, non-public storage.
 - Environment-based secrets, separate local/staging/production data and same-origin topology preferred where possible.
@@ -102,7 +102,7 @@ visco/
 └── docs/                       Authoritative project documentation
 ```
 
-The root `tests/` directory still contains its `.gitkeep` placeholders; `client/tests/` now holds the frontend unit/component suite. `database/migrations/` contains the initial 24-table business migration; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `services`, `repositories` and `validators/` remain placeholders. A `node:test` unit suite exists for Step 10 database code and a Vitest suite for the frontend; Supertest API tests and browser E2E are not implemented; CI was added in Step 11 Group 4 and verified through PR #9.
+The root `tests/` directory still contains its `.gitkeep` placeholders; `client/tests/` now holds the frontend unit/component suite. `database/migrations/` contains the initial 24-table business migration plus auth migrations `0002`/`0003`; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `server/src/services/`, `repositories/`, `validators/`, `middleware/` and `config/auth.js` now contain authentication composition, session/throttle repositories, services, CSRF and strict payload validation. A `node:test` unit and loopback integration suite covers Step 10 database code and Milestone 02 G1–G5-C (244 passing server tests); a Vitest suite covers the frontend; Supertest API tests and browser E2E are not implemented; CI was added in Step 11 Group 4 and verified through PR #9.
 
 ## Local development and production commands
 
@@ -118,7 +118,7 @@ Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` 
 | `client/` | `npm run dev:api` | Express dev server on `127.0.0.1:3001` (run in a second terminal) |
 | `server/` | `npm ci` | Reproducible server install from the lockfile |
 | `server/` | `npm run dev` | Express dev server with restart on file changes |
-| `server/` | copy `.env.example` to `.env` and set local values | Supply DB settings; real credentials must never be committed |
+| `server/` | copy `.env.example` to `.env` and set local values | Supply DB settings; set `AUTH_ENABLED=true` and synthetic 32-byte `TOTP_ENCRYPTION_KEY`, `CHALLENGE_KEY`, `THROTTLE_KEY` to enable local auth; real credentials must never be committed |
 | `server/` | `npm run migrate:status` | Report server version, DIRTY state and applied/pending migrations |
 | `server/` | `npm run migrate:up` | Apply pending migrations with the separate DDL-capable account |
 | `client/` | `npm test` | Run the frontend Vitest unit/component suite once |
@@ -127,7 +127,7 @@ Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` 
 | repository root | `$env:NODE_ENV = "production"; $env:PORT = "3020"; node server/src/server.js` | Production-style Express server (PowerShell example; run after the client build) |
 | `client/` | `npm run preview` | Temporary `@react-router/serve` preview, retained as a fallback |
 
-In production mode Express serves `/api`, the built static assets and React Router SSR from one origin; it resolves `client/build/` with absolute paths and does not require `client/` as the working directory. Set `HOST` explicitly if a non-loopback bind is required by a future hosting topology.
+In production mode Express serves `/api`, the built static assets and React Router SSR from one origin; it resolves `client/build/` with absolute paths and does not require `client/` as the working directory. Production requires `AUTH_ENABLED=true`, valid runtime DB credentials, all three 32-byte security keys, an explicit https `PUBLIC_ORIGIN` and an explicit `TRUST_PROXY`; startup fails closed otherwise. The database pool is lazy with no startup ping. Set `HOST` explicitly if a non-loopback bind is required by a future hosting topology.
 
 Verification results (dependency tree, audit, builds, development proxy, SSR, production smoke tests, browser hydration/navigation checks, graceful shutdown, the Step 11 frontend test suite and lint/format gates, Step 11 Group 4 CI and Step 12 Group A foundation verification) are in [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) and [TESTING.md](docs/TESTING.md).
 
