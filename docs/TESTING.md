@@ -116,7 +116,7 @@ Limitations: repository SQL is verified by injected-connection mocks, not a real
 
 ## Milestone 02 Groups G5-A, G5-B and G5-C — authentication tests (implementation complete)
 
-Current validated baseline: `npm test` in `server/` → **244 tests, 244 pass, 0 fail** across 45 suites; `npm run lint` and `npm run format:check` at root pass; `node --check` on modified/new JavaScript and `git diff --check` pass. No new test framework or dependency was introduced; `server/package.json` lists all test files explicitly because Node v24.11.1 does not support directory-form `node --test`.
+G5-C validated baseline at completion: `npm test` in `server/` → **244 tests, 244 pass, 0 fail** across 45 suites; `npm run lint` and `npm run format:check` at root pass; `node --check` on modified/new JavaScript and `git diff --check` pass. No new test framework or dependency was introduced; `server/package.json` lists all test files explicitly because Node v24.11.1 does not support directory-form `node --test`.
 
 | Group | Files / commands | Coverage |
 |---|---|---|
