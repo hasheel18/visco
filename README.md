@@ -2,7 +2,7 @@
 
 Construction equipment rental website and internal business management system.
 
-> **Status:** Milestone 01 closure documented in Step 12 Group C; documentation closure prepared in the working tree; integration pending review and approval. Milestone 02 — Authentication G1–G6 (session/TOTP foundation, repositories, persistent throttling, `/api/v1/auth` endpoints, CSRF/Origin/Fetch Metadata protection, production composition, integration tests, documentation and active-administrator session revalidation with bounded lazy revocation) is implemented and committed on `integration/m2-1` (`fc81a81`) and verified locally with 255 passing server tests; recovery, admin management, first-admin CLI and audit foundation remain pending, so Milestone 02 is not closed. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; CI was added in Step 11 Group 4 — PR #9 (`5a8a171`) merged it and PR #10 (`f04b9f7`) completed Group 4 by moving Gitleaks after checkout (PR #10 is not the Group C closure PR). Both revisions passed GitHub Actions: PR #9 run `50372773068` and PR #10 head check `155744129307` / `main` run `50475103887` (all 15 steps, Gitleaks step 3 before Node.js setup). Supertest API tests and browser E2E are not implemented. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
+> **Status:** Milestone 01 closure documented in Step 12 Group C; documentation closure prepared in the working tree; integration pending review and approval. Milestone 02 — Authentication G1–G8 (session/TOTP foundation, repositories, persistent throttling, `/api/v1/auth` endpoints, CSRF/Origin/Fetch Metadata protection, production composition, integration tests, documentation, active-administrator session revalidation, interactive first-admin CLI, atomic TOTP enrollment and protected admin UI) is implemented and committed on `integration/m2-1` through `7a06b566` and verified locally with 261 passing server tests and 9 passing client tests. By owner-approved scope decision, recovery codes/password reset, admin account management and audit foundation (`audit_logs`) are moved to later milestones; M2 closure awaits developer self-review, explicit approval and an integration-branch PR. Frontend, Express backend and MySQL database foundations are implemented and verified locally with mocked/static checks; the schema was not executed against a MySQL server. A frontend Vitest/React Testing Library unit/component suite was added in Step 11 Group 2 and root-only ESLint/Prettier tooling in Step 11 Group 3; CI was added in Step 11 Group 4 — PR #9 (`5a8a171`) merged it and PR #10 (`f04b9f7`) completed Group 4 by moving Gitleaks after checkout (PR #10 is not the Group C closure PR). Both revisions passed GitHub Actions: PR #9 run `50372773068` and PR #10 head check `155744129307` / `main` run `50475103887` (all 15 steps, Gitleaks step 3 before Node.js setup). Supertest API tests and browser E2E are not implemented. [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) is the authoritative progress tracker.
 
 ---
 
@@ -34,7 +34,7 @@ These capabilities are planned requirements, not implemented features.
 | Finance | Revenue and expense cashbook with private receipts and report export |
 | Content | Structured content, banners, testimonials, FAQ, business settings and SEO metadata |
 
-All admin capabilities are planned requirements; the current `/admin` route is an unauthenticated foundation placeholder only.
+All admin capabilities are planned requirements; `/admin` currently provides authenticated login, TOTP enrollment and a session-protected dashboard, with no business management screens yet.
 
 ## Technology stack
 
@@ -44,15 +44,15 @@ All admin capabilities are planned requirements; the current `/admin` route is a
 | React + Vite | Component UI and build tooling | Frontend foundation implemented with pinned dependencies |
 | React Router framework mode | Routing, public SSR and client-oriented admin rendering | Implemented with configuration-based routes |
 | Tailwind CSS | Responsive utility styling | Implemented with v4 Vite plugin and explicit source detection |
-| Node.js + Express | HTTP API, static assets and React Router SSR host | Express 5 foundation plus `/api/health` and `/api/v1/auth` (session/TOTP login, logout, CSRF); no business endpoints yet |
+| Node.js + Express | HTTP API, static assets and React Router SSR host | Express 5 foundation plus `/api/health` and six `/api/v1/auth` endpoints (session/TOTP login, logout, enrollment, CSRF); no business endpoints yet |
 | MySQL + mysql2 | Relational data, parameterized SQL and transactions | Lazy pool, validated config, migration runner, 24-table initial schema and auth migrations `0002`/`0003`; auth repositories use parameterized SQL; no live MySQL execution yet |
 | Git + GitHub | Version control and review | In use; branch-protection configuration reviewed, individual restrictions untested |
 | GitHub Actions | CI verification on pull requests and pushes to `main` | Implemented in Step 11 Group 4 (PR #9); required status checks not confirmed as enforced |
 | OpenCode | Supervised AI development assistant under a free-only model policy | In use |
 | Cloudinary, Motion, Lucide React, Recharts | Proposed media, animation, icons and charts | Proposed; not adopted |
 | React Hook Form, Zod, Nodemailer | Proposed forms, validation and SMTP | Proposed; not adopted |
-| Argon2id (`@node-rs/argon2`), otplib, qrcode | Password hashing, TOTP and enrollment QR | Implemented in G3/G5-B; custom MySQL-backed sessions (no `express-session`); Helmet/CSP proposed, not adopted |
-| Vitest 5.1.2, React Testing Library 16.3.3, jsdom 29.1.1 | Frontend unit/component tests | Implemented in Step 11 Group 2 (6 tests passing) |
+| Argon2id (`@node-rs/argon2`), otplib, qrcode | Password hashing, TOTP, enrollment QR and GUI | Implemented in G3/G5-B/G8; custom MySQL-backed sessions (no `express-session`); Helmet/CSP proposed, not adopted |
+| Vitest 5.1.2, React Testing Library 16.3.3, jsdom 29.1.1 | Frontend unit/component tests | Implemented in Step 11 Group 2 and G8 (9 tests passing) |
 | ESLint 9.39.5, Prettier 3.10.3 | Root-only lint and format gates | Implemented in Step 11 Group 3; client/server manifests unchanged |
 | Supertest, Playwright | Proposed API integration and browser E2E | Deferred to later Step 11 groups |
 | Pino, Sentry, UptimeRobot | Proposed logging, errors and uptime monitoring | Proposed; not adopted |
@@ -102,11 +102,11 @@ visco/
 └── docs/                       Authoritative project documentation
 ```
 
-The root `tests/` directory still contains its `.gitkeep` placeholders; `client/tests/` now holds the frontend unit/component suite. `database/migrations/` contains the initial 24-table business migration plus auth migrations `0002`/`0003`; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `server/src/services/`, `repositories/`, `validators/`, `middleware/` and `config/auth.js` now contain authentication composition, session/throttle repositories, services, CSRF and strict payload validation. A `node:test` unit and loopback integration suite covers Step 10 database code and Milestone 02 G1–G5-C (244 passing server tests); a Vitest suite covers the frontend; Supertest API tests and browser E2E are not implemented; CI was added in Step 11 Group 4 and verified through PR #9.
+The root `tests/` directory still contains its `.gitkeep` placeholders; `client/tests/` now holds the frontend unit/component suite. `database/migrations/` contains the initial 24-table business migration plus auth migrations `0002`/`0003`; `database/seeds/` retains its `.gitkeep`. `server/src/db/` contains the pool, migration runner and CLI; `server/src/services/`, `repositories/`, `validators/`, `middleware/` and `config/auth.js` now contain authentication composition, session/throttle repositories, services, CSRF and strict payload validation. A `node:test` unit and loopback integration suite covers Step 10 database code and Milestone 02 G1–G8 (261 passing server tests); a Vitest suite covers the frontend (9 passing tests); Supertest API tests and browser E2E are not implemented; CI was added in Step 11 Group 4 and verified through PR #9.
 
 ## Local development and production commands
 
-Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` and Express at `http://127.0.0.1:3001`. Vite proxies `/api` to Express. The admin placeholder must not be exposed publicly.
+Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` and Express at `http://127.0.0.1:3001`. Vite proxies `/api` to Express. Admin pages require `AUTH_ENABLED=true`, a first admin created via the CLI and completed TOTP enrollment; no business authorization or admin management screens exist yet.
 
 | Location | Command | Purpose |
 |---|---|---|
@@ -121,6 +121,7 @@ Development uses two servers bound to loopback: Vite at `http://127.0.0.1:5173` 
 | `server/` | copy `.env.example` to `.env` and set local values | Supply DB settings; set `AUTH_ENABLED=true` and synthetic 32-byte `TOTP_ENCRYPTION_KEY`, `CHALLENGE_KEY`, `THROTTLE_KEY` to enable local auth; real credentials must never be committed |
 | `server/` | `npm run migrate:status` | Report server version, DIRTY state and applied/pending migrations |
 | `server/` | `npm run migrate:up` | Apply pending migrations with the separate DDL-capable account |
+| `server/` | `npm run cli:create-first-admin` | Interactive TTY-only first-admin creation and single-use 5-minute TOTP enrollment invitation |
 | `client/` | `npm test` | Run the frontend Vitest unit/component suite once |
 | `client/` | `npm run test:watch` | Run frontend tests in watch mode |
 | `client/` | `npm run build` | Client and SSR build into `client/build/` |
@@ -155,7 +156,7 @@ Verification results (dependency tree, audit, builds, development proxy, SSR, pr
 - Work proceeds in small, reviewable vertical slices with developer self-review and explicit approval; this is not independent peer review.
 - Manual staged Gitleaks scanning was required until the latest revision was confirmed operational by `main` run `50475103887`; any change to that requirement needs an explicit developer decision. CI secret scanning passed on PR #9 (`main` run `50372773068`) and on PR #10 (head check `155744129307`, `main` run `50475103887`, Gitleaks step 3 after checkout). Supertest/E2E tests are not implemented; root-level lint and format gates and the CI workflow are available.
 - AI assistance uses free-only models with human supervision; AI-generated reviews are advisory only.
-- Never commit secrets, production data, backups or private receipts. The admin placeholder is unauthenticated; client rendering and `noindex` are not security controls.
+- Never commit secrets, production data, backups or private receipts. Admin routes use `noindex, nofollow` and client-side session redirects, which are not substitutes for server-side authorization on future business APIs.
 
 ## License
 

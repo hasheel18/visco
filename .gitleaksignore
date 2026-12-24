@@ -1,0 +1,4 @@
+# Historical synthetic test-password fixtures (not real credentials); replaced in current tree.
+7a06b566dedd3892a37f16f9f97079a2fdda9b96:server/tests/integration/admin-enrollment.test.js:generic-api-key:21
+81e2ca781a8974517d7ce340d8e93ee75130d976:server/tests/integration/auth-flow.test.js:generic-api-key:21
+4c5e87fbd9a50779927c2aff28bc17a444880d0b:server/tests/unit/auth-service.test.js:generic-api-key:55

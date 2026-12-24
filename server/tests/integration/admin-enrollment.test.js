@@ -18,7 +18,7 @@ import { decryptTotpSecret } from "../../src/security/totp-crypto.js";
 const key = (byte) => Buffer.alloc(32, byte).toString("base64");
 const email = "owner@example.test";
 const displayName = "Owner";
-const password = "correct-horse-battery-staple-15";
+const password = "test-test-test-test-15";
 const origin = "http://127.0.0.1:5173";
 const sessionCookieName = "visco_session";
 const csrfCookieName = "visco_csrf";

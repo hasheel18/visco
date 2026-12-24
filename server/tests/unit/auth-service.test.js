@@ -52,7 +52,7 @@ const security = {
 };
 const email = "owner@example.test";
 const ip = "192.0.2.25";
-const password = "correct-horse-battery-staple-15";
+const password = "test-test-test-test-15";
 
 function keyOf(subject) {
   return `${subject.subjectType}:${subject.subjectHash}`;
