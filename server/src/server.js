@@ -2,6 +2,7 @@ import { access } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 import { createApp } from "./app.js";
+import { createAuthStack, loadAuthEnabled } from "./config/auth.js";
 import { loadConfig } from "./config/index.js";
 import { dbPool } from "./db/pool.js";
 
@@ -31,9 +32,19 @@ async function loadServerBuild(config) {
 }
 
 export async function startServer(config = loadConfig()) {
+  const authStack = loadAuthEnabled(process.env)
+    ? createAuthStack({ env: process.env })
+    : null;
   const build =
     config.environment === "production" ? await loadServerBuild(config) : null;
-  const app = createApp({ config, build });
+  const app = createApp({
+    config,
+    build,
+    security: authStack?.security,
+    session: authStack?.sessionMiddleware,
+    csrf: authStack?.csrfMiddleware,
+    authRouter: authStack?.authRouter,
+  });
   const server = app.listen(config.port, config.host, () => {
     console.log(
       `[visco-server] ${config.environment} listening on http://${config.host}:${config.port}`,
