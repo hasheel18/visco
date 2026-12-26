@@ -1,0 +1,164 @@
+import { CatalogueError, isDuplicateEntryError } from "./catalogue-errors.js";
+
+function utcString(now) {
+  const date = now instanceof Date ? now : new Date(now);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error("Timestamp is invalid.");
+  }
+  return date.toISOString().replace("T", " ").replace("Z", "");
+}
+
+function conflict(code, message) {
+  throw new CatalogueError(code, message);
+}
+
+export function createEquipmentService({
+  equipmentRepository,
+  categoriesRepository,
+  withTransaction,
+}) {
+  if (
+    !equipmentRepository ||
+    !categoriesRepository ||
+    typeof withTransaction !== "function"
+  ) {
+    throw new Error(
+      "Equipment and category repositories and a transaction helper are required.",
+    );
+  }
+
+  async function requireActiveCategory(categoryId, connection) {
+    const category = await categoriesRepository.findForUpdate(
+      categoryId,
+      connection,
+    );
+    if (!category) {
+      conflict("CATEGORY_NOT_FOUND", "Category was not found.");
+    }
+    if (category.archived_at != null) {
+      conflict(
+        "CATEGORY_ARCHIVED",
+        "Archived categories cannot be referenced.",
+      );
+    }
+    return category;
+  }
+
+  async function getById(id) {
+    const row = await equipmentRepository.findById(id);
+    if (!row) {
+      conflict("NOT_FOUND", "Equipment was not found.");
+    }
+    return row;
+  }
+
+  async function list(query) {
+    return equipmentRepository.findPage(query);
+  }
+
+  async function create(input, { now = new Date() } = {}) {
+    try {
+      return await withTransaction(async (connection) => {
+        await requireActiveCategory(input.categoryId, connection);
+        if (await equipmentRepository.slugExists(input.slug, { connection })) {
+          conflict("SLUG_CONFLICT", "Equipment slug is already in use.");
+        }
+        const id = await equipmentRepository.insert(
+          { ...input, now },
+          connection,
+        );
+        return {
+          id,
+          category_id: input.categoryId,
+          name: input.name,
+          slug: input.slug,
+          description: input.description,
+          tracking_mode: input.trackingMode,
+          pricing_mode: input.pricingMode,
+          featured_order: null,
+          archived_at: null,
+          created_at: utcString(now),
+          updated_at: utcString(now),
+        };
+      });
+    } catch (error) {
+      if (isDuplicateEntryError(error)) {
+        conflict("SLUG_CONFLICT", "Equipment slug is already in use.");
+      }
+      throw error;
+    }
+  }
+
+  async function patch(id, input, { now = new Date() } = {}) {
+    try {
+      return await withTransaction(async (connection) => {
+        const current = await equipmentRepository.findForUpdate(id, connection);
+        if (!current) {
+          conflict("NOT_FOUND", "Equipment was not found.");
+        }
+        if (current.archived_at != null) {
+          conflict("ARCHIVED_RECORD", "Archived equipment cannot be modified.");
+        }
+        if (input.categoryId !== undefined) {
+          await requireActiveCategory(input.categoryId, connection);
+        }
+        if (
+          input.slug !== undefined &&
+          input.slug !== current.slug &&
+          (await equipmentRepository.slugExists(input.slug, {
+            exceptId: id,
+            connection,
+          }))
+        ) {
+          conflict("SLUG_CONFLICT", "Equipment slug is already in use.");
+        }
+        await equipmentRepository.update({ id, ...input, now }, connection);
+        return {
+          ...current,
+          category_id: input.categoryId ?? Number(current.category_id),
+          name: input.name ?? current.name,
+          slug: input.slug ?? current.slug,
+          description:
+            input.description !== undefined
+              ? input.description
+              : (current.description ?? null),
+          tracking_mode: input.trackingMode ?? current.tracking_mode,
+          pricing_mode: input.pricingMode ?? current.pricing_mode,
+          archived_at: current.archived_at ?? null,
+          updated_at: utcString(now),
+        };
+      });
+    } catch (error) {
+      if (isDuplicateEntryError(error)) {
+        conflict("SLUG_CONFLICT", "Equipment slug is already in use.");
+      }
+      throw error;
+    }
+  }
+
+  async function archive(id, { now = new Date() } = {}) {
+    return withTransaction(async (connection) => {
+      const current = await equipmentRepository.findForUpdate(id, connection);
+      if (!current) {
+        conflict("NOT_FOUND", "Equipment was not found.");
+      }
+      if (current.archived_at != null) {
+        conflict("ALREADY_ARCHIVED", "Equipment is already archived.");
+      }
+      await equipmentRepository.archive({ id, now }, connection);
+      return {
+        ...current,
+        archived_at: utcString(now),
+        updated_at: utcString(now),
+      };
+    });
+  }
+
+  return Object.freeze({
+    getById,
+    list,
+    create,
+    patch,
+    archive,
+  });
+}

@@ -1,0 +1,208 @@
+import { CatalogueError } from "../services/catalogue-errors.js";
+import {
+  ValidationError,
+  validateArchiveBody,
+  validateCategoryCreate,
+  validateCategoryListQuery,
+  validateCategoryOrder,
+  validateCategoryPatch,
+  validateEquipmentCreate,
+  validateEquipmentListQuery,
+  validateEquipmentPatch,
+  validateIdParam,
+} from "../validators/catalogue.js";
+
+function toIso(value) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  const raw = String(value);
+  return raw.endsWith("Z") ? raw : `${raw.replace(" ", "T")}Z`;
+}
+
+function toCategoryDto(row) {
+  return Object.freeze({
+    id: Number(row.id),
+    parentId:
+      row.parent_id === null || row.parent_id === undefined
+        ? null
+        : Number(row.parent_id),
+    name: row.name,
+    slug: row.slug,
+    description: row.description ?? null,
+    displayOrder: Number(row.display_order),
+    archivedAt: toIso(row.archived_at),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  });
+}
+
+function toEquipmentDto(row) {
+  return Object.freeze({
+    id: Number(row.id),
+    categoryId: Number(row.category_id),
+    name: row.name,
+    slug: row.slug,
+    description: row.description ?? null,
+    trackingMode: row.tracking_mode,
+    pricingMode: row.pricing_mode,
+    featuredOrder:
+      row.featured_order === null || row.featured_order === undefined
+        ? null
+        : Number(row.featured_order),
+    archivedAt: toIso(row.archived_at),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  });
+}
+
+function sendError(response, error) {
+  if (error instanceof ValidationError || error instanceof CatalogueError) {
+    const status = error instanceof CatalogueError ? error.status : 400;
+    return response.status(status).json({
+      error: { code: error.code, message: error.message },
+    });
+  }
+  return response.status(500).json({
+    error: {
+      code: "INTERNAL_ERROR",
+      message: "An unexpected error occurred.",
+    },
+  });
+}
+
+export function createCatalogueController({
+  categoryService,
+  equipmentService,
+  csrf = null,
+}) {
+  if (!categoryService || !equipmentService) {
+    throw new Error("Category and equipment services are required.");
+  }
+
+  async function handle(request, response, action) {
+    try {
+      const result = await action();
+      if (csrf && typeof csrf.rotate === "function") {
+        csrf.rotate(response, request.session);
+      }
+      return response.status(result.status).json(result.body);
+    } catch (error) {
+      if (csrf && typeof csrf.rotate === "function") {
+        csrf.rotate(response, request.session);
+      }
+      return sendError(response, error);
+    }
+  }
+
+  return Object.freeze({
+    async listCategories(request, response) {
+      return handle(request, response, async () => {
+        const query = validateCategoryListQuery(request.query ?? {});
+        const rows = await categoryService.list(query);
+        return {
+          status: 200,
+          body: { items: rows.map(toCategoryDto) },
+        };
+      });
+    },
+
+    async getCategory(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const row = await categoryService.getById(id);
+        return { status: 200, body: toCategoryDto(row) };
+      });
+    },
+
+    async createCategory(request, response) {
+      return handle(request, response, async () => {
+        const input = validateCategoryCreate(request.body);
+        const row = await categoryService.create(input);
+        return { status: 201, body: toCategoryDto(row) };
+      });
+    },
+
+    async patchCategory(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validateCategoryPatch(request.body);
+        const row = await categoryService.patch(id, input);
+        return { status: 200, body: toCategoryDto(row) };
+      });
+    },
+
+    async reorderCategories(request, response) {
+      return handle(request, response, async () => {
+        const input = validateCategoryOrder(request.body);
+        const rows = await categoryService.reorder(input);
+        return {
+          status: 200,
+          body: { items: rows.map(toCategoryDto) },
+        };
+      });
+    },
+
+    async archiveCategory(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        validateArchiveBody(request.body);
+        const row = await categoryService.archive(id);
+        return { status: 200, body: toCategoryDto(row) };
+      });
+    },
+
+    async listEquipment(request, response) {
+      return handle(request, response, async () => {
+        const query = validateEquipmentListQuery(request.query ?? {});
+        const result = await equipmentService.list(query);
+        return {
+          status: 200,
+          body: {
+            items: result.items.map(toEquipmentDto),
+            page: query.page,
+            pageSize: query.pageSize,
+            total: result.total,
+          },
+        };
+      });
+    },
+
+    async getEquipment(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const row = await equipmentService.getById(id);
+        return { status: 200, body: toEquipmentDto(row) };
+      });
+    },
+
+    async createEquipment(request, response) {
+      return handle(request, response, async () => {
+        const input = validateEquipmentCreate(request.body);
+        const row = await equipmentService.create(input);
+        return { status: 201, body: toEquipmentDto(row) };
+      });
+    },
+
+    async patchEquipment(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validateEquipmentPatch(request.body);
+        const row = await equipmentService.patch(id, input);
+        return { status: 200, body: toEquipmentDto(row) };
+      });
+    },
+
+    async archiveEquipment(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        validateArchiveBody(request.body);
+        const row = await equipmentService.archive(id);
+        return { status: 200, body: toEquipmentDto(row) };
+      });
+    },
+  });
+}

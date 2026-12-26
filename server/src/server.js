@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 
 import { createApp } from "./app.js";
 import { createAuthStack, loadAuthEnabled } from "./config/auth.js";
+import { createCatalogueStack } from "./config/catalogue.js";
 import { loadConfig } from "./config/index.js";
 import { dbPool } from "./db/pool.js";
 
@@ -35,6 +36,9 @@ export async function startServer(config = loadConfig()) {
   const authStack = loadAuthEnabled(process.env)
     ? createAuthStack({ env: process.env })
     : null;
+  const catalogueStack = authStack
+    ? createCatalogueStack({ env: process.env, csrf: authStack.csrf })
+    : null;
   const build =
     config.environment === "production" ? await loadServerBuild(config) : null;
   const app = createApp({
@@ -44,6 +48,7 @@ export async function startServer(config = loadConfig()) {
     session: authStack?.sessionMiddleware,
     csrf: authStack?.csrfMiddleware,
     authRouter: authStack?.authRouter,
+    adminRouter: catalogueStack?.router,
   });
   const server = app.listen(config.port, config.host, () => {
     console.log(

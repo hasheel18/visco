@@ -122,6 +122,7 @@ export function createAuthStack({
   return Object.freeze({
     security,
     sessionMiddleware,
+    csrf,
     csrfMiddleware: csrf.middleware,
     authRouter,
   });

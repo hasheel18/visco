@@ -1,0 +1,27 @@
+import { Router } from "express";
+
+import { requireVerifiedAdminSession } from "../middleware/admin-auth.js";
+
+export function createCatalogueRouter({ controller }) {
+  if (!controller || typeof controller.createCategory !== "function") {
+    throw new Error("A catalogue controller is required.");
+  }
+
+  const router = Router();
+  router.use(requireVerifiedAdminSession);
+
+  router.get("/categories", controller.listCategories);
+  router.put("/categories/order", controller.reorderCategories);
+  router.get("/categories/:id", controller.getCategory);
+  router.post("/categories", controller.createCategory);
+  router.patch("/categories/:id", controller.patchCategory);
+  router.post("/categories/:id/archive", controller.archiveCategory);
+
+  router.get("/equipment", controller.listEquipment);
+  router.get("/equipment/:id", controller.getEquipment);
+  router.post("/equipment", controller.createEquipment);
+  router.patch("/equipment/:id", controller.patchEquipment);
+  router.post("/equipment/:id/archive", controller.archiveEquipment);
+
+  return router;
+}
