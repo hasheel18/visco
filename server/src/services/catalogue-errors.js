@@ -13,6 +13,8 @@ const errorStatuses = Object.freeze({
   ARCHIVED_RECORD: 409,
   ALREADY_ARCHIVED: 409,
   ORDER_CONFLICT: 409,
+  PRICING_TRANSITION_INVALID: 409,
+  PRICING_CONFLICT: 409,
 });
 
 export class CatalogueError extends Error {

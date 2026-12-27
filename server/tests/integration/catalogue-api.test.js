@@ -352,7 +352,72 @@ function createCatalogueRepositories(stores) {
     },
   };
 
-  return { categoriesRepository, equipmentRepository, connection };
+  const equipmentPricingRepository = {
+    async findByEquipment(equipmentId) {
+      return stores.equipmentPricing
+        .filter((row) => row.equipment_id === equipmentId)
+        .sort(
+          (a, b) =>
+            ["hourly", "daily", "weekly", "monthly"].indexOf(a.period) -
+              ["hourly", "daily", "weekly", "monthly"].indexOf(b.period) ||
+            a.id - b.id,
+        )
+        .map((row) => ({ ...row }));
+    },
+    async findForUpdateByEquipment(equipmentId, activeConnection) {
+      assert.equal(activeConnection, connection);
+      const rows = stores.equipmentPricing
+        .filter((row) => row.equipment_id === equipmentId)
+        .sort((a, b) => a.id - b.id);
+      return rows.map((row) => ({ ...row }));
+    },
+    async activateOrUpdate({ id, amount, active = 1, now: at }) {
+      const row = stores.equipmentPricing.find((item) => item.id === id);
+      if (!row) return false;
+      row.amount = amount;
+      row.active = active;
+      row.updated_at = at;
+      return true;
+    },
+    async deactivate({ id, now: at }) {
+      const row = stores.equipmentPricing.find((item) => item.id === id);
+      if (!row || row.active !== 1) return false;
+      row.active = 0;
+      row.updated_at = at;
+      return true;
+    },
+    async deactivateAll({ equipmentId, now: at }) {
+      let affected = 0;
+      for (const row of stores.equipmentPricing) {
+        if (row.equipment_id === equipmentId && row.active === 1) {
+          row.active = 0;
+          row.updated_at = at;
+          affected += 1;
+        }
+      }
+      return affected;
+    },
+    async insert({ equipmentId, period, amount, now: at }) {
+      const id = stores.equipmentPricing.length + 1;
+      stores.equipmentPricing.push({
+        id,
+        equipment_id: equipmentId,
+        period,
+        amount,
+        active: 1,
+        created_at: at,
+        updated_at: at,
+      });
+      return id;
+    },
+  };
+
+  return {
+    categoriesRepository,
+    equipmentRepository,
+    equipmentPricingRepository,
+    connection,
+  };
 }
 
 function csrfFrom(response) {
@@ -432,6 +497,7 @@ async function createFixture() {
   const stores = {
     categories: [],
     equipment: [],
+    equipmentPricing: [],
     nextCategoryId: 1,
     nextEquipmentId: 1,
   };
@@ -777,12 +843,42 @@ describe("admin catalogue API (G1)", () => {
           name: "Spot Light",
           trackingMode: "individual",
           pricingMode: "rates",
+          rates: [{ period: "hourly", amount: "1500.00" }],
         },
       });
       assert.equal(created.status, 201, JSON.stringify(created.body));
       assert.equal(created.body.slug, "spot-light");
       assert.equal(created.body.trackingMode, "individual");
       assert.equal(created.body.pricingMode, "rates");
+      assert.equal(fixture.stores.equipmentPricing.length, 1);
+      assert.equal(fixture.stores.equipmentPricing[0].active, 1);
+
+      const missingRates = await call({
+        method: "POST",
+        path: "/api/v1/admin/equipment",
+        body: {
+          categoryId,
+          name: "No Rates",
+          trackingMode: "individual",
+          pricingMode: "rates",
+        },
+      });
+      assert.equal(missingRates.status, 400);
+      assert.equal(missingRates.body.error.code, "VALIDATION_ERROR");
+
+      const inquiryWithRates = await call({
+        method: "POST",
+        path: "/api/v1/admin/equipment",
+        body: {
+          categoryId,
+          name: "Inquiry With Rates",
+          trackingMode: "individual",
+          pricingMode: "inquiry_only",
+          rates: [{ period: "hourly", amount: "1500.00" }],
+        },
+      });
+      assert.equal(inquiryWithRates.status, 400);
+      assert.equal(inquiryWithRates.body.error.code, "VALIDATION_ERROR");
 
       const invalidMode = await call({
         method: "POST",
@@ -825,6 +921,18 @@ describe("admin catalogue API (G1)", () => {
       assert.equal(patched.status, 200);
       assert.equal(patched.body.trackingMode, "bulk");
       assert.equal(patched.body.pricingMode, "inquiry_only");
+      assert.equal(fixture.stores.equipmentPricing[0].active, 0);
+
+      const invalidTransition = await call({
+        method: "PATCH",
+        path: `/api/v1/admin/equipment/${created.body.id}`,
+        body: { pricingMode: "rates" },
+      });
+      assert.equal(invalidTransition.status, 409);
+      assert.equal(
+        invalidTransition.body.error.code,
+        "PRICING_TRANSITION_INVALID",
+      );
 
       const inUse = await call({
         method: "POST",
@@ -880,6 +988,7 @@ describe("admin catalogue API (G1)", () => {
           slug: "spot-light",
           trackingMode: "bulk",
           pricingMode: "rates",
+          rates: [{ period: "daily", amount: "7500.00" }],
         },
       });
       assert.equal(slugReuse.status, 409);
@@ -901,6 +1010,7 @@ describe("admin catalogue API (G1)", () => {
           slug: "new-spot",
           trackingMode: "bulk",
           pricingMode: "rates",
+          rates: [{ period: "hourly", amount: "1500.00" }],
         },
       });
       assert.equal(archivedCategoryRef.status, 409);

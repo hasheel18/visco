@@ -1,3 +1,4 @@
+import { validateRatesArray } from "../validators/equipment-pricing.js";
 import { CatalogueError, isDuplicateEntryError } from "./catalogue-errors.js";
 
 function utcString(now) {
@@ -15,15 +16,17 @@ function conflict(code, message) {
 export function createEquipmentService({
   equipmentRepository,
   categoriesRepository,
+  pricingRepository,
   withTransaction,
 }) {
   if (
     !equipmentRepository ||
     !categoriesRepository ||
+    !pricingRepository ||
     typeof withTransaction !== "function"
   ) {
     throw new Error(
-      "Equipment and category repositories and a transaction helper are required.",
+      "Equipment, category and pricing repositories and a transaction helper are required.",
     );
   }
 
@@ -57,6 +60,14 @@ export function createEquipmentService({
   }
 
   async function create(input, { now = new Date() } = {}) {
+    if (input.pricingMode === "inquiry_only" && input.rates != null) {
+      conflict(
+        "VALIDATION_ERROR",
+        "Inquiry-only equipment cannot include pricing rates.",
+      );
+    }
+    const rates =
+      input.pricingMode === "rates" ? validateRatesArray(input.rates) : [];
     try {
       return await withTransaction(async (connection) => {
         await requireActiveCategory(input.categoryId, connection);
@@ -64,9 +75,27 @@ export function createEquipmentService({
           conflict("SLUG_CONFLICT", "Equipment slug is already in use.");
         }
         const id = await equipmentRepository.insert(
-          { ...input, now },
+          {
+            categoryId: input.categoryId,
+            name: input.name,
+            slug: input.slug,
+            description: input.description,
+            trackingMode: input.trackingMode,
+            pricingMode: input.pricingMode,
+            now,
+          },
           connection,
         );
+        const locked = await equipmentRepository.findForUpdate(id, connection);
+        if (!locked) {
+          conflict("NOT_FOUND", "Equipment was not found.");
+        }
+        for (const rate of rates) {
+          await pricingRepository.insert(
+            { equipmentId: id, period: rate.period, amount: rate.amount, now },
+            connection,
+          );
+        }
         return {
           id,
           category_id: input.categoryId,
@@ -99,6 +128,13 @@ export function createEquipmentService({
         if (current.archived_at != null) {
           conflict("ARCHIVED_RECORD", "Archived equipment cannot be modified.");
         }
+        const nextPricingMode = input.pricingMode ?? current.pricing_mode;
+        if (nextPricingMode === "rates" && current.pricing_mode !== "rates") {
+          conflict(
+            "PRICING_TRANSITION_INVALID",
+            "Equipment cannot transition to rates mode through PATCH.",
+          );
+        }
         if (input.categoryId !== undefined) {
           await requireActiveCategory(input.categoryId, connection);
         }
@@ -113,6 +149,16 @@ export function createEquipmentService({
           conflict("SLUG_CONFLICT", "Equipment slug is already in use.");
         }
         await equipmentRepository.update({ id, ...input, now }, connection);
+        if (
+          input.pricingMode === "inquiry_only" &&
+          current.pricing_mode === "rates"
+        ) {
+          await pricingRepository.findForUpdateByEquipment(id, connection);
+          await pricingRepository.deactivateAll(
+            { equipmentId: id, now },
+            connection,
+          );
+        }
         return {
           ...current,
           category_id: input.categoryId ?? Number(current.category_id),

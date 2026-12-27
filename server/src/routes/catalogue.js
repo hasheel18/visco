@@ -22,6 +22,8 @@ export function createCatalogueRouter({ controller }) {
   router.post("/equipment", controller.createEquipment);
   router.patch("/equipment/:id", controller.patchEquipment);
   router.post("/equipment/:id/archive", controller.archiveEquipment);
+  router.get("/equipment/:id/pricing", controller.getEquipmentPricing);
+  router.put("/equipment/:id/pricing", controller.putEquipmentPricing);
 
   return router;
 }

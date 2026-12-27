@@ -1,5 +1,9 @@
 import { CatalogueError } from "../services/catalogue-errors.js";
 import {
+  canonicalizeAmount,
+  validatePricingPut,
+} from "../validators/equipment-pricing.js";
+import {
   ValidationError,
   validateArchiveBody,
   validateCategoryCreate,
@@ -59,6 +63,17 @@ function toEquipmentDto(row) {
   });
 }
 
+function toPricingDto(row) {
+  return Object.freeze({
+    id: Number(row.id),
+    period: row.period,
+    amount: canonicalizeAmount(row.amount),
+    active: Number(row.active) === 1,
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  });
+}
+
 function sendError(response, error) {
   if (error instanceof ValidationError || error instanceof CatalogueError) {
     const status = error instanceof CatalogueError ? error.status : 400;
@@ -77,10 +92,11 @@ function sendError(response, error) {
 export function createCatalogueController({
   categoryService,
   equipmentService,
+  pricingService,
   csrf = null,
 }) {
-  if (!categoryService || !equipmentService) {
-    throw new Error("Category and equipment services are required.");
+  if (!categoryService || !equipmentService || !pricingService) {
+    throw new Error("Category, equipment and pricing services are required.");
   }
 
   async function handle(request, response, action) {
@@ -202,6 +218,37 @@ export function createCatalogueController({
         validateArchiveBody(request.body);
         const row = await equipmentService.archive(id);
         return { status: 200, body: toEquipmentDto(row) };
+      });
+    },
+
+    async getEquipmentPricing(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const result = await pricingService.getPricing(id);
+        return {
+          status: 200,
+          body: {
+            pricingMode: result.pricingMode,
+            currency: "LKR",
+            rates: result.rates.map(toPricingDto),
+          },
+        };
+      });
+    },
+
+    async putEquipmentPricing(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validatePricingPut(request.body);
+        const result = await pricingService.replaceRates(id, input);
+        return {
+          status: 200,
+          body: {
+            pricingMode: result.pricingMode,
+            currency: "LKR",
+            rates: result.rates.map(toPricingDto),
+          },
+        };
       });
     },
   });

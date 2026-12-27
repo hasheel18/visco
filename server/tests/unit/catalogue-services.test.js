@@ -13,6 +13,7 @@ function createFixture() {
   const stores = {
     categories: [],
     equipment: [],
+    equipmentPricing: [],
     nextCategoryId: 1,
     nextEquipmentId: 1,
   };
@@ -165,6 +166,42 @@ function createFixture() {
     },
   };
 
+  const equipmentPricingRepository = {
+    async findByEquipment(equipmentId) {
+      return stores.equipmentPricing
+        .filter((row) => row.equipment_id === equipmentId)
+        .map((row) => ({ ...row }));
+    },
+    async findForUpdateByEquipment(equipmentId, activeConnection) {
+      assert.equal(activeConnection, connection);
+      return this.findByEquipment(equipmentId);
+    },
+    async insert({ equipmentId, period, amount, now: at }) {
+      const id = stores.equipmentPricing.length + 1;
+      stores.equipmentPricing.push({
+        id,
+        equipment_id: equipmentId,
+        period,
+        amount,
+        active: 1,
+        created_at: at,
+        updated_at: at,
+      });
+      return id;
+    },
+    async deactivateAll({ equipmentId, now: at }) {
+      let affected = 0;
+      for (const row of stores.equipmentPricing) {
+        if (row.equipment_id === equipmentId && row.active === 1) {
+          row.active = 0;
+          row.updated_at = at;
+          affected += 1;
+        }
+      }
+      return affected;
+    },
+  };
+
   const withTransaction = async (callback) => callback(connection);
   const categoryService = createCategoryService({
     repository: categoriesRepository,
@@ -173,6 +210,7 @@ function createFixture() {
   const equipmentService = createEquipmentService({
     equipmentRepository,
     categoriesRepository,
+    pricingRepository: equipmentPricingRepository,
     withTransaction,
   });
 
@@ -181,6 +219,7 @@ function createFixture() {
     connection,
     categoriesRepository,
     equipmentRepository,
+    equipmentPricingRepository,
     categoryService,
     equipmentService,
     withTransaction,
@@ -207,15 +246,20 @@ function categoryInput(overrides = {}) {
 }
 
 function equipmentInput(overrides = {}) {
-  return {
+  const input = {
     categoryId: 1,
     name: "Spot Light",
     slug: "spot-light",
     description: null,
     trackingMode: "individual",
     pricingMode: "rates",
+    rates: [{ period: "hourly", amount: "1500.00" }],
     ...overrides,
   };
+  if (input.pricingMode === "inquiry_only") {
+    delete input.rates;
+  }
+  return input;
 }
 
 describe("category service business rules", () => {
@@ -409,6 +453,23 @@ describe("equipment service business rules", () => {
     const created = await equipmentService.create(equipmentInput(), { now });
     assert.equal(created.tracking_mode, "individual");
     assert.equal(created.pricing_mode, "rates");
+    assert.equal(stores.equipmentPricing.length, 1);
+    assert.equal(stores.equipmentPricing[0].amount, "1500.00");
+
+    await assert.rejects(
+      equipmentService.create(
+        equipmentInput({ name: "NoRates", slug: "no-rates", rates: [] }),
+        { now },
+      ),
+      (error) => error.code === "VALIDATION_ERROR",
+    );
+    await assert.rejects(
+      equipmentService.create(
+        equipmentInput({ name: "BadRates", slug: "bad-rates", rates: null }),
+        { now },
+      ),
+      (error) => error.code === "VALIDATION_ERROR",
+    );
 
     await expectCatalogueError(
       equipmentService.create(
@@ -446,7 +507,7 @@ describe("equipment service business rules", () => {
   });
 
   it("enforces archived immutability and validates PATCH references", async () => {
-    const { categoryService, equipmentService } = createFixture();
+    const { stores, categoryService, equipmentService } = createFixture();
     await categoryService.create(categoryInput(), { now });
     await categoryService.create(
       categoryInput({ name: "LED", slug: "led", parentId: 1 }),
@@ -477,6 +538,18 @@ describe("equipment service business rules", () => {
     );
     assert.equal(patched.tracking_mode, "bulk");
     assert.equal(patched.pricing_mode, "inquiry_only");
+    assert.equal(stores.equipmentPricing[0].active, 0);
+
+    await expectCatalogueError(
+      equipmentService.patch(1, { pricingMode: "rates" }, { now }),
+      "PRICING_TRANSITION_INVALID",
+    );
+    const idempotent = await equipmentService.patch(
+      1,
+      { pricingMode: "inquiry_only" },
+      { now },
+    );
+    assert.equal(idempotent.pricing_mode, "inquiry_only");
 
     const archived = await equipmentService.archive(1, { now });
     assert.notEqual(archived.archived_at, null);

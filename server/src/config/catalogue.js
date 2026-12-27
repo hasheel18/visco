@@ -3,9 +3,11 @@ import { loadDbConfig } from "./index.js";
 import { createCatalogueController } from "../controllers/catalogue.js";
 import { withTransaction } from "../db/transaction.js";
 import { createCategoriesRepository } from "../repositories/categories.js";
+import { createEquipmentPricingRepository } from "../repositories/equipment-pricing.js";
 import { createEquipmentRepository } from "../repositories/equipment.js";
 import { createCatalogueRouter } from "../routes/catalogue.js";
 import { createCategoryService } from "../services/category-service.js";
+import { createEquipmentPricingService } from "../services/equipment-pricing-service.js";
 import { createEquipmentService } from "../services/equipment-service.js";
 
 export function createCatalogueStack({
@@ -21,6 +23,9 @@ export function createCatalogueStack({
   const equipmentRepository =
     repositories.equipmentRepository ??
     createEquipmentRepository({ config: dbConfig });
+  const equipmentPricingRepository =
+    repositories.equipmentPricingRepository ??
+    createEquipmentPricingRepository({ config: dbConfig });
   const runTransaction =
     transaction ?? ((callback) => withTransaction(callback));
 
@@ -31,11 +36,18 @@ export function createCatalogueStack({
   const equipmentService = createEquipmentService({
     equipmentRepository,
     categoriesRepository,
+    pricingRepository: equipmentPricingRepository,
+    withTransaction: runTransaction,
+  });
+  const pricingService = createEquipmentPricingService({
+    equipmentRepository,
+    pricingRepository: equipmentPricingRepository,
     withTransaction: runTransaction,
   });
   const controller = createCatalogueController({
     categoryService,
     equipmentService,
+    pricingService,
     csrf,
   });
   const router = createCatalogueRouter({ controller });

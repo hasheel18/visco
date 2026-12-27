@@ -1,3 +1,5 @@
+import { validateRatesArray } from "./equipment-pricing.js";
+
 const categoryNameMaxLength = 150;
 const equipmentNameMaxLength = 200;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -31,7 +33,7 @@ export class ValidationError extends Error {
   }
 }
 
-function requireObject(body, allowedKeys) {
+export function requireObject(body, allowedKeys) {
   if (
     body === undefined ||
     typeof body !== "object" ||
@@ -245,20 +247,30 @@ export function validateEquipmentCreate(body) {
     "description",
     "trackingMode",
     "pricingMode",
+    "rates",
   ]);
   const name = validateName(
     value.name,
     equipmentNameMaxLength,
     "Equipment name is invalid.",
   );
-  return Object.freeze({
+  const pricingMode = validatePricingMode(value.pricingMode);
+  const result = {
     categoryId: validateCategoryId(value.categoryId),
     name,
     slug: resolveSlug(value.slug, name, equipmentNameMaxLength),
     description: validateDescription(value.description),
     trackingMode: validateTrackingMode(value.trackingMode),
-    pricingMode: validatePricingMode(value.pricingMode),
-  });
+    pricingMode,
+  };
+  if (pricingMode === "rates") {
+    result.rates = validateRatesArray(value.rates);
+  } else if (value.rates !== undefined) {
+    throw new ValidationError(
+      "Inquiry-only equipment cannot include pricing rates.",
+    );
+  }
+  return Object.freeze(result);
 }
 
 export function validateEquipmentPatch(body) {
