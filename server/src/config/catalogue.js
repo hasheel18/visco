@@ -5,10 +5,12 @@ import { withTransaction } from "../db/transaction.js";
 import { createCategoriesRepository } from "../repositories/categories.js";
 import { createEquipmentPricingRepository } from "../repositories/equipment-pricing.js";
 import { createEquipmentRepository } from "../repositories/equipment.js";
+import { createSpecificationTemplatesRepository } from "../repositories/specification-templates.js";
 import { createCatalogueRouter } from "../routes/catalogue.js";
 import { createCategoryService } from "../services/category-service.js";
 import { createEquipmentPricingService } from "../services/equipment-pricing-service.js";
 import { createEquipmentService } from "../services/equipment-service.js";
+import { createSpecificationTemplateService } from "../services/specification-template-service.js";
 
 export function createCatalogueStack({
   env = process.env,
@@ -26,6 +28,9 @@ export function createCatalogueStack({
   const equipmentPricingRepository =
     repositories.equipmentPricingRepository ??
     createEquipmentPricingRepository({ config: dbConfig });
+  const specificationTemplatesRepository =
+    repositories.specificationTemplatesRepository ??
+    createSpecificationTemplatesRepository({ config: dbConfig });
   const runTransaction =
     transaction ?? ((callback) => withTransaction(callback));
 
@@ -44,10 +49,16 @@ export function createCatalogueStack({
     pricingRepository: equipmentPricingRepository,
     withTransaction: runTransaction,
   });
+  const templateService = createSpecificationTemplateService({
+    categoriesRepository,
+    templatesRepository: specificationTemplatesRepository,
+    withTransaction: runTransaction,
+  });
   const controller = createCatalogueController({
     categoryService,
     equipmentService,
     pricingService,
+    templateService,
     csrf,
   });
   const router = createCatalogueRouter({ controller });

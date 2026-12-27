@@ -14,6 +14,7 @@ function createFixture() {
     categories: [],
     equipment: [],
     equipmentPricing: [],
+    specificationTemplates: [],
     nextCategoryId: 1,
     nextEquipmentId: 1,
   };
@@ -56,6 +57,11 @@ function createFixture() {
     async countActiveEquipment(categoryId) {
       return stores.equipment.filter(
         (row) => row.category_id === categoryId && row.archived_at === null,
+      ).length;
+    },
+    async countActiveTemplates(categoryId) {
+      return stores.specificationTemplates.filter(
+        (row) => row.category_id === categoryId,
       ).length;
     },
     async insert(input) {
@@ -429,6 +435,21 @@ describe("category service business rules", () => {
     );
 
     await equipmentService.archive(1, { now });
+    fixture.stores.specificationTemplates.push({
+      id: 1,
+      category_id: 1,
+      name: "Operating Weight",
+      value_type: "number",
+      unit: "kg",
+      required: 0,
+      display_order: 0,
+    });
+    await expectCatalogueError(
+      categoryService.archive(1, { now }),
+      "CATEGORY_HAS_TEMPLATES",
+    );
+    fixture.stores.specificationTemplates.length = 0;
+
     const archived = await categoryService.archive(1, { now });
     assert.equal(
       archived.archived_at,

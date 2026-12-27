@@ -251,6 +251,12 @@ export function createCategoryService({ repository, withTransaction }) {
           "Archive or reassign equipment before archiving this category.",
         );
       }
+      if ((await repository.countActiveTemplates(id, connection)) > 0) {
+        conflict(
+          "CATEGORY_HAS_TEMPLATES",
+          "Delete specification templates before archiving this category.",
+        );
+      }
       await repository.archive({ id, now }, connection);
       return {
         ...current,

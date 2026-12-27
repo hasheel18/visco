@@ -159,6 +159,18 @@ export function createCategoriesRepository({
     return Number(row?.total ?? 0);
   }
 
+  async function countActiveTemplates(categoryId, connection = null) {
+    validId(categoryId);
+    const [row] = await query(
+      `SELECT COUNT(*) AS total
+         FROM specification_templates
+        WHERE category_id = ?`,
+      [categoryId],
+      connection,
+    );
+    return Number(row?.total ?? 0);
+  }
+
   async function insert(
     { parentId = null, name, slug, description = null, displayOrder = 0, now },
     connection = null,
@@ -258,6 +270,7 @@ export function createCategoriesRepository({
     slugExists,
     countActiveChildren,
     countActiveEquipment,
+    countActiveTemplates,
     insert,
     update,
     setDisplayOrder,

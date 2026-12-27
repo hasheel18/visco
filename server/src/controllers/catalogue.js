@@ -4,6 +4,11 @@ import {
   validatePricingPut,
 } from "../validators/equipment-pricing.js";
 import {
+  validateTemplateCreate,
+  validateTemplateOrder,
+  validateTemplatePatch,
+} from "../validators/specification-templates.js";
+import {
   ValidationError,
   validateArchiveBody,
   validateCategoryCreate,
@@ -74,6 +79,20 @@ function toPricingDto(row) {
   });
 }
 
+function toTemplateDto(row) {
+  return Object.freeze({
+    id: Number(row.id),
+    categoryId: Number(row.category_id),
+    name: row.name,
+    valueType: row.value_type,
+    unit: row.unit ?? null,
+    required: Number(row.required) === 1,
+    displayOrder: Number(row.display_order),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  });
+}
+
 function sendError(response, error) {
   if (error instanceof ValidationError || error instanceof CatalogueError) {
     const status = error instanceof CatalogueError ? error.status : 400;
@@ -93,10 +112,18 @@ export function createCatalogueController({
   categoryService,
   equipmentService,
   pricingService,
+  templateService,
   csrf = null,
 }) {
-  if (!categoryService || !equipmentService || !pricingService) {
-    throw new Error("Category, equipment and pricing services are required.");
+  if (
+    !categoryService ||
+    !equipmentService ||
+    !pricingService ||
+    !templateService
+  ) {
+    throw new Error(
+      "Category, equipment, pricing and template services are required.",
+    );
   }
 
   async function handle(request, response, action) {
@@ -247,6 +274,70 @@ export function createCatalogueController({
             pricingMode: result.pricingMode,
             currency: "LKR",
             rates: result.rates.map(toPricingDto),
+          },
+        };
+      });
+    },
+
+    async listSpecificationTemplates(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const rows = await templateService.getByCategory(id);
+        return {
+          status: 200,
+          body: { items: rows.map(toTemplateDto) },
+        };
+      });
+    },
+
+    async getSpecificationTemplate(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const row = await templateService.getById(id);
+        return { status: 200, body: toTemplateDto(row) };
+      });
+    },
+
+    async createSpecificationTemplate(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validateTemplateCreate(request.body);
+        const row = await templateService.create(id, input);
+        return { status: 201, body: toTemplateDto(row) };
+      });
+    },
+
+    async patchSpecificationTemplate(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validateTemplatePatch(request.body);
+        const row = await templateService.patch(id, input);
+        return { status: 200, body: toTemplateDto(row) };
+      });
+    },
+
+    async reorderSpecificationTemplates(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validateTemplateOrder(request.body);
+        const rows = await templateService.reorder(id, input.orderedIds);
+        return {
+          status: 200,
+          body: { items: rows.map(toTemplateDto) },
+        };
+      });
+    },
+
+    async deleteSpecificationTemplate(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        validateArchiveBody(request.body);
+        const result = await templateService.remove(id);
+        return {
+          status: 200,
+          body: {
+            detached: result.detached,
+            template: toTemplateDto(result.template),
           },
         };
       });

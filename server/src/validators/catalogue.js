@@ -3,7 +3,7 @@ import { validateRatesArray } from "./equipment-pricing.js";
 const categoryNameMaxLength = 150;
 const equipmentNameMaxLength = 200;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-function hasControlCharacter(value, allowWhitespace = false) {
+export function hasControlCharacter(value, allowWhitespace = false) {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (code === 0x7f || code < 0x20) {
@@ -19,7 +19,7 @@ function hasControlCharacter(value, allowWhitespace = false) {
   return false;
 }
 const maxDescriptionLength = 5000;
-const maxDisplayOrder = 4294967295;
+export const maxDisplayOrder = 4294967295;
 const maxPage = 1000000;
 const maxPageSize = 100;
 const trackingModes = new Set(["individual", "bulk"]);
@@ -57,7 +57,7 @@ function requirePositiveId(value, message) {
   return value;
 }
 
-function validateName(value, maxLength, message) {
+export function validateName(value, maxLength, message) {
   if (
     typeof value !== "string" ||
     hasControlCharacter(value) ||

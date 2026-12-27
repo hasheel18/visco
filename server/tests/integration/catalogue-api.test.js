@@ -241,6 +241,11 @@ function createCatalogueRepositories(stores) {
         (row) => row.category_id === categoryId && row.archived_at === null,
       ).length;
     },
+    async countActiveTemplates(categoryId) {
+      return stores.specificationTemplates.filter(
+        (row) => row.category_id === categoryId,
+      ).length;
+    },
     async insert(input) {
       const id = stores.nextCategoryId++;
       stores.categories.push({
@@ -498,6 +503,7 @@ async function createFixture() {
     categories: [],
     equipment: [],
     equipmentPricing: [],
+    specificationTemplates: [],
     nextCategoryId: 1,
     nextEquipmentId: 1,
   };
@@ -993,6 +999,27 @@ describe("admin catalogue API (G1)", () => {
       });
       assert.equal(slugReuse.status, 409);
       assert.equal(slugReuse.body.error.code, "SLUG_CONFLICT");
+
+      fixture.stores.specificationTemplates.push({
+        id: 1,
+        category_id: categoryId,
+        name: "Operating Weight",
+        value_type: "number",
+        unit: "kg",
+        required: 0,
+        display_order: 0,
+      });
+      const categoryWithTemplates = await call({
+        method: "POST",
+        path: `/api/v1/admin/categories/${categoryId}/archive`,
+        body: {},
+      });
+      assert.equal(categoryWithTemplates.status, 409);
+      assert.equal(
+        categoryWithTemplates.body.error.code,
+        "CATEGORY_HAS_TEMPLATES",
+      );
+      fixture.stores.specificationTemplates.length = 0;
 
       const categoryArchived = await call({
         method: "POST",
