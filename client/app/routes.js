@@ -7,6 +7,9 @@ export default [
       index("./routes/admin/dashboard.jsx"),
       route("login", "./routes/admin/login.jsx"),
       route("enroll", "./routes/admin/enroll.jsx"),
+      route("categories", "./routes/admin/categories.jsx"),
+      route("equipment", "./routes/admin/equipment.jsx"),
+      route("equipment/:id/pricing", "./routes/admin/equipment-pricing.jsx"),
     ]),
   ]),
 ];

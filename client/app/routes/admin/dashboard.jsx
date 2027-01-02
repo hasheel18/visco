@@ -32,7 +32,15 @@ export default function Dashboard() {
         </div>
       </dl>
       <p className="text-sm text-slate-600">
-        Equipment and inventory management are planned for upcoming milestones.{" "}
+        Manage your catalogue:{" "}
+        <Link to="/admin/categories" className="underline">
+          Categories
+        </Link>{" "}
+        and{" "}
+        <Link to="/admin/equipment" className="underline">
+          Equipment
+        </Link>
+        . Inventory management is planned for an upcoming milestone.{" "}
         <Link to="/" className="underline">
           View public site
         </Link>

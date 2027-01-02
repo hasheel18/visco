@@ -76,6 +76,12 @@ export default function AdminLayout({ loaderData }) {
                 <Link to="/admin" className="underline">
                   Dashboard
                 </Link>
+                <Link to="/admin/categories" className="underline">
+                  Categories
+                </Link>
+                <Link to="/admin/equipment" className="underline">
+                  Equipment
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}

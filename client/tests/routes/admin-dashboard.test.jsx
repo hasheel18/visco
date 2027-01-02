@@ -45,6 +45,12 @@ test("authenticated admin dashboard renders the safe session DTO and sign-out co
   expect(
     screen.getAllByRole("link", { name: /public site/i })[0],
   ).toHaveAttribute("href", "/");
+  for (const link of screen.getAllByRole("link", { name: "Categories" })) {
+    expect(link).toHaveAttribute("href", "/admin/categories");
+  }
+  for (const link of screen.getAllByRole("link", { name: "Equipment" })) {
+    expect(link).toHaveAttribute("href", "/admin/equipment");
+  }
   expect(
     screen.queryByText(/unauthenticated development placeholder/i),
   ).toBeNull();
