@@ -417,10 +417,20 @@ function createCatalogueRepositories(stores) {
     },
   };
 
+  const equipmentSpecificationsRepository = {
+    async countByEquipment(equipmentId, activeConnection) {
+      assert.equal(activeConnection, connection);
+      return stores.specifications.filter(
+        (row) => row.equipment_id === equipmentId,
+      ).length;
+    },
+  };
+
   return {
     categoriesRepository,
     equipmentRepository,
     equipmentPricingRepository,
+    equipmentSpecificationsRepository,
     connection,
   };
 }
@@ -504,6 +514,7 @@ async function createFixture() {
     equipment: [],
     equipmentPricing: [],
     specificationTemplates: [],
+    specifications: [],
     nextCategoryId: 1,
     nextEquipmentId: 1,
   };

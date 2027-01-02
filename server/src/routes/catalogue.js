@@ -48,6 +48,14 @@ export function createCatalogueRouter({ controller }) {
   router.post("/equipment/:id/archive", controller.archiveEquipment);
   router.get("/equipment/:id/pricing", controller.getEquipmentPricing);
   router.put("/equipment/:id/pricing", controller.putEquipmentPricing);
+  router.get(
+    "/equipment/:id/specifications",
+    controller.getEquipmentSpecifications,
+  );
+  router.put(
+    "/equipment/:id/specifications",
+    controller.putEquipmentSpecifications,
+  );
 
   return router;
 }

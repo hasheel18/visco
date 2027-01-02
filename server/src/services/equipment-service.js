@@ -17,16 +17,18 @@ export function createEquipmentService({
   equipmentRepository,
   categoriesRepository,
   pricingRepository,
+  specificationsRepository,
   withTransaction,
 }) {
   if (
     !equipmentRepository ||
     !categoriesRepository ||
     !pricingRepository ||
+    !specificationsRepository ||
     typeof withTransaction !== "function"
   ) {
     throw new Error(
-      "Equipment, category and pricing repositories and a transaction helper are required.",
+      "Equipment, category, pricing and specification repositories and a transaction helper are required.",
     );
   }
 
@@ -133,6 +135,16 @@ export function createEquipmentService({
           conflict(
             "PRICING_TRANSITION_INVALID",
             "Equipment cannot transition to rates mode through PATCH.",
+          );
+        }
+        if (
+          input.categoryId !== undefined &&
+          Number(input.categoryId) !== Number(current.category_id) &&
+          (await specificationsRepository.countByEquipment(id, connection)) > 0
+        ) {
+          conflict(
+            "CATEGORY_CHANGE_WITH_SPECIFICATIONS",
+            "Equipment with specifications cannot change category.",
           );
         }
         if (input.categoryId !== undefined) {

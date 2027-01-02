@@ -31,6 +31,7 @@ function createFixture({
       },
     ],
     equipmentPricing: [],
+    specifications: [],
     nextPricingId: 1,
     rollback: 0,
     commit: 0,
@@ -214,6 +215,14 @@ function createFixture({
     equipmentRepository,
     categoriesRepository,
     pricingRepository,
+    specificationsRepository: {
+      async countByEquipment(equipmentId, activeConnection) {
+        assert.equal(activeConnection, stores);
+        return stores.specifications.filter(
+          (row) => row.equipment_id === equipmentId,
+        ).length;
+      },
+    },
     withTransaction,
   });
 

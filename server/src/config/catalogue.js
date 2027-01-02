@@ -5,11 +5,13 @@ import { withTransaction } from "../db/transaction.js";
 import { createCategoriesRepository } from "../repositories/categories.js";
 import { createEquipmentPricingRepository } from "../repositories/equipment-pricing.js";
 import { createEquipmentRepository } from "../repositories/equipment.js";
+import { createEquipmentSpecificationsRepository } from "../repositories/equipment-specifications.js";
 import { createSpecificationTemplatesRepository } from "../repositories/specification-templates.js";
 import { createCatalogueRouter } from "../routes/catalogue.js";
 import { createCategoryService } from "../services/category-service.js";
 import { createEquipmentPricingService } from "../services/equipment-pricing-service.js";
 import { createEquipmentService } from "../services/equipment-service.js";
+import { createEquipmentSpecificationsService } from "../services/equipment-specifications-service.js";
 import { createSpecificationTemplateService } from "../services/specification-template-service.js";
 
 export function createCatalogueStack({
@@ -31,6 +33,9 @@ export function createCatalogueStack({
   const specificationTemplatesRepository =
     repositories.specificationTemplatesRepository ??
     createSpecificationTemplatesRepository({ config: dbConfig });
+  const equipmentSpecificationsRepository =
+    repositories.equipmentSpecificationsRepository ??
+    createEquipmentSpecificationsRepository({ config: dbConfig });
   const runTransaction =
     transaction ?? ((callback) => withTransaction(callback));
 
@@ -42,6 +47,7 @@ export function createCatalogueStack({
     equipmentRepository,
     categoriesRepository,
     pricingRepository: equipmentPricingRepository,
+    specificationsRepository: equipmentSpecificationsRepository,
     withTransaction: runTransaction,
   });
   const pricingService = createEquipmentPricingService({
@@ -54,11 +60,19 @@ export function createCatalogueStack({
     templatesRepository: specificationTemplatesRepository,
     withTransaction: runTransaction,
   });
+  const specificationService = createEquipmentSpecificationsService({
+    equipmentRepository,
+    categoriesRepository,
+    templatesRepository: specificationTemplatesRepository,
+    specificationsRepository: equipmentSpecificationsRepository,
+    withTransaction: runTransaction,
+  });
   const controller = createCatalogueController({
     categoryService,
     equipmentService,
     pricingService,
     templateService,
+    specificationService,
     csrf,
   });
   const router = createCatalogueRouter({ controller });

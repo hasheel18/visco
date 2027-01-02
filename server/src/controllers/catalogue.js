@@ -1,5 +1,9 @@
 import { CatalogueError } from "../services/catalogue-errors.js";
 import {
+  canonicalizeSpecificationNumber,
+  validateSpecificationPut,
+} from "../validators/equipment-specifications.js";
+import {
   canonicalizeAmount,
   validatePricingPut,
 } from "../validators/equipment-pricing.js";
@@ -93,6 +97,44 @@ function toTemplateDto(row) {
   });
 }
 
+function toSpecificationDate(value) {
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+  return String(value);
+}
+
+function toSpecificationValue(row) {
+  if (row.value_type === "text") {
+    return row.value_text;
+  }
+  if (row.value_type === "number") {
+    return canonicalizeSpecificationNumber(String(row.value_number));
+  }
+  if (row.value_type === "boolean") {
+    return Number(row.value_boolean) === 1;
+  }
+  return toSpecificationDate(row.value_date);
+}
+
+function toSpecificationDto(row) {
+  return Object.freeze({
+    id: Number(row.id),
+    equipmentId: Number(row.equipment_id),
+    templateId:
+      row.template_id === null || row.template_id === undefined
+        ? null
+        : Number(row.template_id),
+    name: row.display_name,
+    valueType: row.value_type,
+    unit: row.display_unit ?? null,
+    value: toSpecificationValue(row),
+    displayOrder: Number(row.display_order),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  });
+}
+
 function sendError(response, error) {
   if (error instanceof ValidationError || error instanceof CatalogueError) {
     const status = error instanceof CatalogueError ? error.status : 400;
@@ -113,16 +155,18 @@ export function createCatalogueController({
   equipmentService,
   pricingService,
   templateService,
+  specificationService,
   csrf = null,
 }) {
   if (
     !categoryService ||
     !equipmentService ||
     !pricingService ||
-    !templateService
+    !templateService ||
+    !specificationService
   ) {
     throw new Error(
-      "Category, equipment, pricing and template services are required.",
+      "Category, equipment, pricing, template and specification services are required.",
     );
   }
 
@@ -324,6 +368,29 @@ export function createCatalogueController({
         return {
           status: 200,
           body: { items: rows.map(toTemplateDto) },
+        };
+      });
+    },
+
+    async getEquipmentSpecifications(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const rows = await specificationService.getByEquipment(id);
+        return {
+          status: 200,
+          body: { items: rows.map(toSpecificationDto) },
+        };
+      });
+    },
+
+    async putEquipmentSpecifications(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validateSpecificationPut(request.body);
+        const rows = await specificationService.replace(id, input);
+        return {
+          status: 200,
+          body: { items: rows.map(toSpecificationDto) },
         };
       });
     },

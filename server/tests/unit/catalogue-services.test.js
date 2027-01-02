@@ -15,6 +15,7 @@ function createFixture() {
     equipment: [],
     equipmentPricing: [],
     specificationTemplates: [],
+    specifications: [],
     nextCategoryId: 1,
     nextEquipmentId: 1,
   };
@@ -208,6 +209,15 @@ function createFixture() {
     },
   };
 
+  const specificationsRepository = {
+    async countByEquipment(equipmentId, activeConnection) {
+      assert.equal(activeConnection, connection);
+      return stores.specifications.filter(
+        (row) => row.equipment_id === equipmentId,
+      ).length;
+    },
+  };
+
   const withTransaction = async (callback) => callback(connection);
   const categoryService = createCategoryService({
     repository: categoriesRepository,
@@ -217,6 +227,7 @@ function createFixture() {
     equipmentRepository,
     categoriesRepository,
     pricingRepository: equipmentPricingRepository,
+    specificationsRepository,
     withTransaction,
   });
 
@@ -226,6 +237,7 @@ function createFixture() {
     categoriesRepository,
     equipmentRepository,
     equipmentPricingRepository,
+    specificationsRepository,
     categoryService,
     equipmentService,
     withTransaction,
@@ -582,6 +594,30 @@ describe("equipment service business rules", () => {
       equipmentService.patch(1, { name: "Changed" }, { now }),
       "ARCHIVED_RECORD",
     );
+  });
+
+  it("rejects category changes while specifications exist and allows them otherwise", async () => {
+    const fixture = createFixture();
+    await fixture.categoryService.create(categoryInput(), { now });
+    await fixture.categoryService.create(
+      categoryInput({ name: "LED", slug: "led", parentId: 1 }),
+      { now },
+    );
+    await fixture.equipmentService.create(equipmentInput(), { now });
+    const allowed = await fixture.equipmentService.patch(
+      1,
+      { categoryId: 2 },
+      { now },
+    );
+    assert.equal(allowed.category_id, 2);
+
+    fixture.stores.specifications.push({ id: 5, equipment_id: 1 });
+    await expectCatalogueError(
+      fixture.equipmentService.patch(1, { categoryId: 1 }, { now }),
+      "CATEGORY_CHANGE_WITH_SPECIFICATIONS",
+    );
+    assert.equal(fixture.stores.equipment[0].category_id, 2);
+    assert.equal(fixture.stores.specifications.length, 1);
   });
 
   it("uses real repository SQL helpers for UTC formatting", async () => {

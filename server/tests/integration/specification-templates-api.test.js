@@ -386,11 +386,21 @@ function createCatalogueRepositories(stores) {
     },
   };
 
+  const equipmentSpecificationsRepository = {
+    async countByEquipment(equipmentId, activeConnection) {
+      assert.equal(activeConnection, connection);
+      return stores.specifications.filter(
+        (row) => row.equipment_id === equipmentId,
+      ).length;
+    },
+  };
+
   return {
     categoriesRepository,
     equipmentRepository,
     equipmentPricingRepository,
     specificationTemplatesRepository,
+    equipmentSpecificationsRepository,
     connection,
   };
 }
