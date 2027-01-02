@@ -116,6 +116,57 @@ export function createEquipmentRepository({
     return row ?? null;
   }
 
+  async function findFeatured(connection = null) {
+    return query(
+      `SELECT ${equipmentColumns}
+          FROM equipment
+         WHERE archived_at IS NULL
+           AND featured_order IS NOT NULL
+         ORDER BY featured_order ASC, id ASC`,
+      [],
+      connection,
+    );
+  }
+
+  async function findActiveForUpdate(connection) {
+    if (!connection) {
+      throw new Error("A transaction connection is required.");
+    }
+    return query(
+      `SELECT ${equipmentColumns}
+          FROM equipment
+         WHERE archived_at IS NULL
+         ORDER BY id ASC
+           FOR UPDATE`,
+      [],
+      connection,
+    );
+  }
+
+  async function updateFeaturedOrder(
+    { id, featuredOrder, now },
+    connection = null,
+  ) {
+    validId(id);
+    if (
+      featuredOrder !== null &&
+      (!Number.isSafeInteger(featuredOrder) ||
+        featuredOrder < 0 ||
+        featuredOrder > 4294967295)
+    ) {
+      throw new Error("Equipment featured order is invalid.");
+    }
+    const result = await execute(
+      `UPDATE equipment
+          SET featured_order = ?, updated_at = ?
+        WHERE id = ?
+          AND archived_at IS NULL`,
+      [featuredOrder, toUtcString(now), id],
+      connection,
+    );
+    return result.affectedRows === 1;
+  }
+
   async function findMany(filters = {}, connection = null) {
     const { where, params } = buildFilters(filters);
     return query(
@@ -256,7 +307,7 @@ export function createEquipmentRepository({
     const at = toUtcString(now);
     const result = await execute(
       `UPDATE equipment
-          SET archived_at = ?, updated_at = ?
+          SET archived_at = ?, featured_order = NULL, updated_at = ?
         WHERE id = ?
           AND archived_at IS NULL`,
       [at, at, id],
@@ -268,6 +319,9 @@ export function createEquipmentRepository({
   return Object.freeze({
     findById,
     findForUpdate,
+    findFeatured,
+    findActiveForUpdate,
+    updateFeaturedOrder,
     findPublicBySlug,
     findMany,
     findPage,

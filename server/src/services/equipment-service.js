@@ -61,6 +61,46 @@ export function createEquipmentService({
     return equipmentRepository.findPage(query);
   }
 
+  async function getFeatured() {
+    return equipmentRepository.findFeatured();
+  }
+
+  async function reorderFeatured(orderedIds, { now = new Date() } = {}) {
+    return withTransaction(async (connection) => {
+      const active = await equipmentRepository.findActiveForUpdate(connection);
+      const activeIds = new Set(active.map((row) => Number(row.id)));
+      if (
+        orderedIds.length !== activeIds.size ||
+        orderedIds.some((id) => !activeIds.has(id))
+      ) {
+        conflict(
+          "ORDER_CONFLICT",
+          "Ordered equipment identifiers do not match active equipment.",
+        );
+      }
+      const positions = new Map(orderedIds.map((id, index) => [id, index]));
+      for (const row of active) {
+        const id = Number(row.id);
+        const featuredOrder = positions.has(id) ? positions.get(id) : null;
+        const current =
+          row.featured_order === null || row.featured_order === undefined
+            ? null
+            : Number(row.featured_order);
+        if (featuredOrder === current) {
+          continue;
+        }
+        const updated = await equipmentRepository.updateFeaturedOrder(
+          { id, featuredOrder, now },
+          connection,
+        );
+        if (!updated) {
+          conflict("ORDER_CONFLICT", "Equipment ordering conflict occurred.");
+        }
+      }
+      return equipmentRepository.findFeatured(connection);
+    });
+  }
+
   async function create(input, { now = new Date() } = {}) {
     if (input.pricingMode === "inquiry_only" && input.rates != null) {
       conflict(
@@ -206,6 +246,7 @@ export function createEquipmentService({
       await equipmentRepository.archive({ id, now }, connection);
       return {
         ...current,
+        featured_order: null,
         archived_at: utcString(now),
         updated_at: utcString(now),
       };
@@ -215,6 +256,8 @@ export function createEquipmentService({
   return Object.freeze({
     getById,
     list,
+    getFeatured,
+    reorderFeatured,
     create,
     patch,
     archive,

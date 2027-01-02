@@ -1,4 +1,10 @@
+import { MediaProviderError } from "../integrations/cloudinary-media.js";
 import { CatalogueError } from "../services/catalogue-errors.js";
+import {
+  validateEmptyBody,
+  validateImageUpload,
+  validateOrderedIds,
+} from "../validators/equipment-media.js";
 import {
   canonicalizeSpecificationNumber,
   validateSpecificationPut,
@@ -135,7 +141,26 @@ function toSpecificationDto(row) {
   });
 }
 
+function toEquipmentImageDto(row) {
+  return Object.freeze({
+    id: Number(row.id),
+    equipmentId: Number(row.equipment_id),
+    url: row.public_url,
+    displayOrder: Number(row.display_order),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  });
+}
+
 function sendError(response, error) {
+  if (error instanceof MediaProviderError) {
+    return response.status(502).json({
+      error: {
+        code: "MEDIA_PROVIDER_ERROR",
+        message: "Image storage could not complete the request.",
+      },
+    });
+  }
   if (error instanceof ValidationError || error instanceof CatalogueError) {
     const status = error instanceof CatalogueError ? error.status : 400;
     return response.status(status).json({
@@ -156,6 +181,7 @@ export function createCatalogueController({
   pricingService,
   templateService,
   specificationService,
+  equipmentMediaService,
   csrf = null,
 }) {
   if (
@@ -163,10 +189,11 @@ export function createCatalogueController({
     !equipmentService ||
     !pricingService ||
     !templateService ||
-    !specificationService
+    !specificationService ||
+    !equipmentMediaService
   ) {
     throw new Error(
-      "Category, equipment, pricing, template and specification services are required.",
+      "Category, equipment, pricing, template, specification and equipment media services are required.",
     );
   }
 
@@ -406,6 +433,75 @@ export function createCatalogueController({
             detached: result.detached,
             template: toTemplateDto(result.template),
           },
+        };
+      });
+    },
+
+    async listFeaturedEquipment(request, response) {
+      return handle(request, response, async () => {
+        const rows = await equipmentService.getFeatured();
+        return {
+          status: 200,
+          body: { items: rows.map(toEquipmentDto) },
+        };
+      });
+    },
+
+    async putFeaturedEquipmentOrder(request, response) {
+      return handle(request, response, async () => {
+        const input = validateOrderedIds(request.body);
+        const rows = await equipmentService.reorderFeatured(input.orderedIds);
+        return {
+          status: 200,
+          body: { items: rows.map(toEquipmentDto) },
+        };
+      });
+    },
+
+    async listEquipmentImages(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const rows = await equipmentMediaService.list(id);
+        return {
+          status: 200,
+          body: { items: rows.map(toEquipmentImageDto) },
+        };
+      });
+    },
+
+    async postEquipmentImage(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validateImageUpload(request.body);
+        const row = await equipmentMediaService.upload(id, input);
+        return {
+          status: 201,
+          body: toEquipmentImageDto(row),
+        };
+      });
+    },
+
+    async putEquipmentImagesOrder(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const input = validateOrderedIds(request.body);
+        const rows = await equipmentMediaService.reorder(id, input.orderedIds);
+        return {
+          status: 200,
+          body: { items: rows.map(toEquipmentImageDto) },
+        };
+      });
+    },
+
+    async deleteEquipmentImage(request, response) {
+      return handle(request, response, async () => {
+        const id = validateIdParam(request.params?.id);
+        const imageId = validateIdParam(request.params?.imageId);
+        validateEmptyBody(request.body);
+        const row = await equipmentMediaService.remove(id, imageId);
+        return {
+          status: 200,
+          body: { deleted: toEquipmentImageDto(row) },
         };
       });
     },

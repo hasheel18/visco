@@ -3,6 +3,7 @@ import path from "node:path";
 import { createRequestHandler } from "@react-router/express";
 import express from "express";
 
+import { loadMediaConfig } from "./config/media.js";
 import { loadSecurityConfig } from "./config/security.js";
 import { createHealthController } from "./controllers/health.js";
 import {
@@ -26,6 +27,7 @@ export function createApp({
   csrf = null,
   authRouter = null,
   adminRouter = null,
+  mediaConfig = loadMediaConfig(),
 }) {
   const app = express();
   app.disable("x-powered-by");
@@ -44,6 +46,20 @@ export function createApp({
   if (typeof csrf === "function") {
     app.use("/api/v1/auth", csrf);
     app.use("/api/v1/admin", csrf);
+  }
+
+  // Image uploads use a larger JSON body limit than ordinary catalogue APIs;
+  // every other request keeps the validated global limit.
+  if (mediaConfig) {
+    app.use("/api/v1/admin/equipment/:id/images", (request, response, next) =>
+      request.method === "POST"
+        ? express.json({ limit: mediaConfig.uploadBodyLimit })(
+            request,
+            response,
+            next,
+          )
+        : next(),
+    );
   }
 
   // Scoped to /api so React Router actions keep their raw request stream.

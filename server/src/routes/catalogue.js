@@ -41,6 +41,8 @@ export function createCatalogueRouter({ controller }) {
     controller.deleteSpecificationTemplate,
   );
 
+  router.get("/equipment/featured", controller.listFeaturedEquipment);
+  router.put("/equipment/featured/order", controller.putFeaturedEquipmentOrder);
   router.get("/equipment", controller.listEquipment);
   router.get("/equipment/:id", controller.getEquipment);
   router.post("/equipment", controller.createEquipment);
@@ -55,6 +57,13 @@ export function createCatalogueRouter({ controller }) {
   router.put(
     "/equipment/:id/specifications",
     controller.putEquipmentSpecifications,
+  );
+  router.get("/equipment/:id/images", controller.listEquipmentImages);
+  router.post("/equipment/:id/images", controller.postEquipmentImage);
+  router.put("/equipment/:id/images/order", controller.putEquipmentImagesOrder);
+  router.delete(
+    "/equipment/:id/images/:imageId",
+    controller.deleteEquipmentImage,
   );
 
   return router;
